@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1 - 2026-12-31
 
 - Fixed: functions of the project with the name of a helper of Laravel, such as `cache()`, were taken for it in projects
   without Laravel
