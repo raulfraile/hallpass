@@ -11,7 +11,7 @@ use PHPStan\Node\CollectedDataNode;
 /**
  * What each function does, also through the functions that it calls.
  *
- * @phpstan-type StartRow array{'start', string, int, string, bool, list<list<string>>, list<string>}
+ * @phpstan-type StartRow array{'start', string, int, string, bool, list<list<string>>, list<string>, string|null}
  * @phpstan-type EffectRow array{'effect', string, int, string, string}
  * @phpstan-type TargetRow array{'call', string, int, string, string, string, bool, string, list<string>|null, bool}
  * @phpstan-type CallRow StartRow|EffectRow|TargetRow
@@ -149,12 +149,15 @@ final class Graph
      */
     private function addFunction(string $file, array $row): void
     {
-        [, $function, $line, $name, $hasCode, $limits, $declared] = $row;
+        [, $function, $line, $name, $hasCode, $limits, $declared, $page] = $row;
         if (isset($this->functions[$function])) {
             return;
         }
         $this->functions[$function] = [$file, $line, $name, $hasCode];
         $this->limits[$function] = $limits;
+        if (null !== $page) {
+            $this->entries[$page] = [$file, $line, [$function]];
+        }
         if ([] !== $declared) {
             $this->declared[$function] = $declared;
             foreach ($declared as $effect) {

@@ -76,6 +76,7 @@ parameters:
             'Symfony\Component\Security\Http\Util\TargetPathTrait::saveTargetPath()': session
             'Symfony\Component\Security\Http\Util\TargetPathTrait::getTargetPath()': session
             'Symfony\Component\Security\Http\Util\TargetPathTrait::removeTargetPath()': session
+            'Symfony\Component\PasswordHasher\PasswordHasherInterface::hash()': random
 
         harmless: # only work in memory, or with something that another function opened
             - 'Symfony\Component\HttpFoundation\*'
@@ -119,3 +120,7 @@ parameters:
             - 'Twig\*'
             - 'GuzzleHttp\Psr7\*'
             - 'Symfony\Bundle\SecurityBundle\*'
+            - 'Symfony\Component\HtmlSanitizer\*'
+            - 'Symfony\Component\PasswordHasher\*'
+            - 'Symfony\Polyfill\*'
+            - 'Composer\Semver\*'

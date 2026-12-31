@@ -12,6 +12,7 @@ use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PHPStan\Analyser\Scope;
 use PHPStan\Collectors\Collector;
+use PHPStan\Node\FileNode;
 use PHPStan\Node\FunctionCallableNode;
 use PHPStan\Node\InClassMethodNode;
 use PHPStan\Node\InFunctionNode;
@@ -36,6 +37,7 @@ final class CallCollector implements Collector
         private Catalogue $catalogue,
         private EffectDetector $detector,
         private Scoped $scoped,
+        private Pages $pages,
     ) {}
 
     public function getNodeType(): string
@@ -49,6 +51,9 @@ final class CallCollector implements Collector
             // $this->method(...) counts as a call, as it is probably made later
             $node = $node->getOriginalNode();
         }
+        if ($node instanceof FileNode) {
+            return [['start', self::fileId($scope->getFile()), $this->pages->line($node), basename($scope->getFile()), true, [], [], $this->pages->name($scope->getFile())]];
+        }
         $isStart = $node instanceof InClassMethodNode || $node instanceof InFunctionNode;
         if (!$isStart && !$node instanceof Expr) {
             return null;
@@ -56,7 +61,8 @@ final class CallCollector implements Collector
 
         $function = $scope->getFunction();
         if (null === $function) {
-            return null;
+            // The code of a file, but not the attributes and constants of a class
+            return $node instanceof Expr && !$scope->isInClass() ? $this->withCaller(self::fileId($scope->getFile()), $node, $scope) : null;
         }
         $name = $function instanceof MethodReflection ? $function->getDeclaringClass()->getName().'::'.$function->getName() : $function->getName();
         if (!$this->scoped->contains($name)) {
@@ -75,9 +81,24 @@ final class CallCollector implements Collector
             }
 
             // An empty @hallpass-does would hide what this function does: AnnotationsRule reports it
-            return [['start', $id, $node->getStartLine(), $display, null !== $node->getOriginalNode()->getStmts(), $only, $annotations->does ?? []]];
+            return [['start', $id, $node->getStartLine(), $display, null !== $node->getOriginalNode()->getStmts(), $only, $annotations->does ?? [], null]];
         }
 
+        return $this->withCaller($id, $node, $scope);
+    }
+
+    private static function fileId(string $file): string
+    {
+        $path = realpath($file);
+
+        return 'file:'.(false === $path ? $file : $path);
+    }
+
+    /**
+     * @return non-empty-list<CallRow>|null
+     */
+    private function withCaller(string $id, Expr $node, Scope $scope): ?array
+    {
         $rows = [];
         foreach ($this->rows($node, $scope) as $row) {
             $rows[] = [$row[0], $id, $node->getStartLine(), ...array_slice($row, 1)];
@@ -118,11 +139,75 @@ final class CallCollector implements Collector
         if ($node instanceof Expr\Eval_) {
             return [['effect', 'unknown: eval()', 'eval()']];
         }
-        if ($node instanceof Expr\Include_ && [] === $scope->getType($node->expr)->getConstantStrings()) {
-            return [['effect', 'unknown: include of a computed file', 'include']];
+        if ($node instanceof Expr\Include_) {
+            return $this->include($node, $scope);
         }
 
         return [];
+    }
+
+    /**
+     * @return list<array{'effect', string, string}|array{'call', string, string, string, bool, string, list<string>|null, bool}>
+     */
+    private function include(Expr\Include_ $node, Scope $scope): array
+    {
+        foreach ($scope->getFunctionCallStack() as $function) {
+            if ('spl_autoload_register' === $function->getName()) {
+                // It only loads classes
+                return [];
+            }
+        }
+        $paths = self::paths($node->expr, $scope);
+        if ([] === $paths) {
+            return [['effect', 'unknown: include of a computed file', 'include']];
+        }
+
+        $rows = [];
+        foreach ($paths as $path) {
+            $file = 1 === preg_match('~^([\\\\/]|\w:|\w+://)~', $path) ? $path : dirname($scope->getFile()).'/'.$path;
+            // Nothing is known about a file that is not analysed, such as vendor/autoload.php
+            $rows[] = ['call', self::fileId($file), '', '', false, 'include '.basename($path), null, true];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * The files that an include may have, or none if they are only known when the code runs. PHPStan does not give
+     * the value of __DIR__ by default.
+     *
+     * @return list<string>
+     */
+    private static function paths(Expr $expression, Scope $scope): array
+    {
+        if ($expression instanceof Node\Scalar\MagicConst\Dir) {
+            return [dirname($scope->getFile())];
+        }
+        if ($expression instanceof Node\Scalar\MagicConst\File) {
+            return [$scope->getFile()];
+        }
+        $constants = array_map(static fn($text): string => $text->getValue(), $scope->getType($expression)->getConstantStrings());
+        if ([] !== $constants) {
+            return $constants;
+        }
+        $paths = [];
+        if ($expression instanceof Expr\BinaryOp\Concat) {
+            foreach (self::paths($expression->left, $scope) as $left) {
+                foreach (self::paths($expression->right, $scope) as $right) {
+                    $paths[] = $left.$right;
+                }
+            }
+        } elseif ($expression instanceof Expr\FuncCall && $expression->name instanceof Node\Name && 'dirname' === $expression->name->toLowerString() && !$expression->isFirstClassCallable()) {
+            $arguments = $expression->getArgs();
+            $levels = isset($arguments[1]) ? $scope->getType($arguments[1]->value)->getConstantScalarValues()[0] ?? null : 1;
+            if (isset($arguments[0]) && is_int($levels) && $levels > 0) {
+                foreach (self::paths($arguments[0]->value, $scope) as $path) {
+                    $paths[] = dirname($path, $levels);
+                }
+            }
+        }
+
+        return $paths;
     }
 
     /**

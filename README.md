@@ -129,6 +129,8 @@ parameters:
         file: %currentWorkingDirectory%/hallpass.json
         entryPoints: # besides routes, commands, listeners, message handlers and scheduled tasks
             - 'App\Job\*::handle'
+        pages: # files that the web server or the console run directly, from the folder of hallpass.json
+            - 'public/*.php'
         ignore: # their code does not count
             - 'Tests\*'
             - '*\Tests\*'
@@ -142,6 +144,7 @@ parameters:
 - Code that PHP runs by itself: `__toString()`, `__get()`, destructors, property hooks, iterators.
 - The constructors of the services that a container creates.
 - Functions called by their name in a text, such as `call_user_func('unlink')`.
+- Files that are included but not analysed.
 - Templates, and what the database does by itself, such as triggers.
 - Dates in a variable. `new DateTimeImmutable($text)` is not the clock, even if the text is `now`.
 

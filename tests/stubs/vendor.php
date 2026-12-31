@@ -54,6 +54,19 @@ namespace GuzzleHttp {
         public function getAsync($uri, array $options = []) { return null; }
     }
 }
+namespace Symfony\Component\HtmlSanitizer {
+    class HtmlSanitizer { public function sanitize(string $input): string { return $input; } }
+}
+namespace Symfony\Component\PasswordHasher {
+    interface PasswordHasherInterface
+    {
+        public function hash(string $plain): string;
+        public function verify(string $hash, string $plain): bool;
+    }
+}
+namespace Composer\Semver {
+    class Semver { public static function satisfies(string $version, string $constraints): bool { return true; } }
+}
 namespace Psr\Log {
     interface LoggerInterface { public function info(string $message): void; }
 }

@@ -116,6 +116,35 @@ final class PermissionsFileTest extends TestCase
         self::assertSame([0, []], $this->analyse());
     }
 
+    public function testPages(): void
+    {
+        mkdir($this->directory.'/public');
+        file_put_contents($this->directory.'/public/index.php', <<<'PHP'
+            <?php
+            spl_autoload_register(static function (string $class): void { require __DIR__.'/'.$class.'.php'; });
+            require dirname(__DIR__).'/src/boot.php';
+            $run = static fn(): int => random_int(1, 2);
+            echo $run();
+            load();
+            PHP);
+        file_put_contents($this->directory.'/public/other.php', '<?php require $_GET["x"];');
+        file_put_contents($this->directory.'/src/boot.php', '<?php getenv("X"); function load(): void { unlink("/tmp/x"); }');
+        $this->replace('phpstan.neon', 'paths: [src]', 'paths: [src, public]');
+        $this->update();
+        self::assertStringNotContainsString('page', $this->permissions());
+
+        $this->replace('phpstan.neon', "    hallpass:\n", "    hallpass:\n        pages: ['public/*.php']\n");
+        [, $errors] = $this->analyse();
+        self::assertSame([
+            'public/index.php is not in hallpass.json. It does: disk.write; environment; random.',
+            'public/other.php is not in hallpass.json. It does: unknown: include of a computed file.',
+        ], array_column($errors, 'message'));
+
+        $this->update();
+        self::assertStringContainsString('"page  public/index.php": [', $this->permissions());
+        self::assertSame([0, []], $this->analyse());
+    }
+
     public function testLimits(): void
     {
         $this->update();

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1 - 2026-12-31
+
+- New option `pages`, for PHP files that are run directly, without a framework
+- The code outside of functions, and the files that it includes, count too
+- Known: the HTML sanitizer, password hashers and polyfills of Symfony, and Composer's Semver
+- Loading a class in `spl_autoload_register()` is not an unknown effect
+
 ## 0.1.0 - 2026-12-31
 
 - First version: permissions file, limits, `@hallpass-only`, `@hallpass-does`, and the effects of PHP, Symfony and Doctrine

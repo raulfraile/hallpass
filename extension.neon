@@ -10,6 +10,7 @@ parametersSchema:
         effects: arrayOf(string(), string())
         harmless: listOf(string())
         entryPoints: listOf(string())
+        pages: listOf(string())
         ignore: listOf(string())
     ])
 
@@ -18,6 +19,7 @@ parameters:
         file: %currentWorkingDirectory%/hallpass.json
         limits: []
         entryPoints: []
+        pages: []
         ignore: # their code does not count, such as the doubles of the tests
             - 'Tests\*'
             - '*\Tests\*'
@@ -33,6 +35,11 @@ services:
         class: Hallpass\Collector\Scoped
         arguments:
             ignore: %hallpass.ignore%
+    -
+        class: Hallpass\Collector\Pages
+        arguments:
+            file: %hallpass.file%
+            pages: %hallpass.pages%
     -
         class: Hallpass\Collector\CallCollector
         tags: [phpstan.collector]
