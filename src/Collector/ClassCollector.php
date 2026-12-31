@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Hallpass\Collector;
 
 use Hallpass\Annotation\Annotations;
+use Hallpass\Effects;
 use Hallpass\Graph\Graph;
 use Hallpass\Laravel\Routes;
 use Hallpass\Pattern;
@@ -40,7 +41,7 @@ final class ClassCollector implements Collector
     /**
      * @param list<string> $entryPoints
      */
-    public function __construct(private Scoped $scoped, array $entryPoints)
+    public function __construct(private Scoped $scoped, private Effects $effects, array $entryPoints)
     {
         // With or without the parentheses, as the other options have them
         $this->entryPoints = Pattern::compile(array_map(static fn(string $name): string => str_replace('()', '', $name), $entryPoints));
@@ -76,7 +77,7 @@ final class ClassCollector implements Collector
             $ancestors,
             $methods,
             $class->isInterface() || $class->isAbstract() ? [] : $this->entries($node, $class, $methods, $scope),
-            (new Annotations($node->getOriginalNode()->getDocComment()?->getText()))->only,
+            (new Annotations($node->getOriginalNode()->getDocComment()?->getText(), $this->effects))->only,
             Handlers::of($node, $class, $scope),
         ];
     }

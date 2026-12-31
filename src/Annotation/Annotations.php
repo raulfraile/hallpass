@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Hallpass\Annotation;
 
 use Hallpass\Effect;
+use Hallpass\Effects;
 
 /**
  * The annotations of a PHPDoc comment: "@hallpass-only database.read, clock" and "@hallpass-does network".
@@ -20,7 +21,7 @@ final class Annotations
     /** @var list<string> */
     public array $errors = [];
 
-    public function __construct(?string $comment)
+    public function __construct(?string $comment, private Effects $known)
     {
         if (null === $comment || false === stripos($comment, '@hallpass')) {
             return;
@@ -60,8 +61,8 @@ final class Annotations
         $effects = [];
         foreach (explode(',', $text) as $name) {
             $name = trim($name);
-            if (null === Effect::tryFrom($name)) {
-                $this->errors[] = sprintf('"%s" is not an effect. Use these, separated by commas: %s.', $name, implode(', ', array_column(Effect::cases(), 'value')));
+            if (!$this->known->has($name)) {
+                $this->errors[] = sprintf('"%s" is not an effect. Use these, separated by commas: %s.', $name, implode(', ', $this->known->names));
             } else {
                 $effects[] = $name;
             }

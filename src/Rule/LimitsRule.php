@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Hallpass\Rule;
 
-use Hallpass\Effect;
+use Hallpass\Effects;
 use Hallpass\Graph\Graph;
 use Hallpass\Pattern;
 use InvalidArgumentException;
@@ -27,12 +27,12 @@ final class LimitsRule implements Rule
     /**
      * @param array<string, list<string>> $limits
      */
-    public function __construct(array $limits)
+    public function __construct(array $limits, Effects $known)
     {
         foreach ($limits as $pattern => $effects) {
             foreach ($effects as $effect) {
-                if (null === Effect::tryFrom($effect)) {
-                    throw new InvalidArgumentException(sprintf('"%s" is not an effect. Use one of these in hallpass.limits: %s.', $effect, implode(', ', array_column(Effect::cases(), 'value'))));
+                if (!$known->has($effect)) {
+                    throw new InvalidArgumentException(sprintf('"%s" is not an effect. Use one of these in hallpass.limits: %s.', $effect, implode(', ', $known->names)));
                 }
             }
             $this->limits[Pattern::compile([$pattern])] = [$pattern, $effects];

@@ -39,13 +39,13 @@ final class Controller
 {
     use AuthorizesRequests;
 
-    public function show(): void
+    public function show(): void // does: user
     {
         $this->authorize('view');
     }
 }
 
-function facades(): void // does: cache; database.read: users; database.write: users; disk.write; email; log; network: api.example.com
+function facades(): void // does: cache; database.read: users; database.write: users (all rows); disk.write; email; log; network: api.example.com
 {
     DB::select('SELECT * FROM users');
     DB::update('UPDATE users SET name = ?', ['x']);
@@ -67,7 +67,7 @@ function upload(UploadedFile $file): void // does: disk.write
 {
     $file->store('x');
 }
-function tables(): void // does: database.read: posts, users; database.write: users
+function tables(): void // does: database.delete: users; database.read: posts, users
 {
     DB::table('users as u')->where('id', 1)->join('posts as p', 'x')->get();
     DB::table('users')->where('id', 1)->delete();

@@ -32,7 +32,7 @@ final class Queries
     {
         $this->connection->fetchAllAssociative(self::SELECT.' WHERE u.id = ?', [$id]);
     }
-    public function write(): void // does: database.write: logs, users
+    public function write(): void // does: database.delete: users; database.write: logs
     {
         $this->connection->executeStatement("DELETE FROM users WHERE name = 'x from y'");
         $this->connection->insert('logs', []);
@@ -45,10 +45,24 @@ final class Queries
     {
         $this->connection->fetchOne('WITH recent AS (SELECT * FROM orders) SELECT * FROM recent');
     }
-    public function table(string $table): void // does: database.read: *; database.write: *
+    public function table(string $table): void // does: database.delete: *; database.read: *
     {
         $this->connection->fetchOne('SELECT 1 FROM '.$table);
         $this->pdo->exec("TRUNCATE TABLE $table");
+    }
+    public function everything(): void // does: database.delete: users (all rows); database.write: teams (all rows)
+    {
+        $this->pdo->exec('TRUNCATE users');
+        $this->pdo->exec('UPDATE teams SET points = 0');
+    }
+    public function someRows(string $filter): void // does: database.delete: users
+    {
+        $this->pdo->exec('DELETE FROM users'.$filter);
+    }
+    public function schema(): void // does: database.schema: *, users
+    {
+        $this->pdo->exec('ALTER TABLE users ADD born DATE');
+        $this->pdo->exec('CREATE INDEX users_born ON users (born)');
     }
     public function filtered(array $filters): void // does: database.read: users
     {
@@ -73,9 +87,10 @@ final class Queries
     }
 }
 
-function orm(EntityManagerInterface $manager): void // does: database.read: Hallpass\Examples\Database\User; database.write: *, Hallpass\Examples\Database\User
+function orm(EntityManagerInterface $manager): void // does: database.delete: Hallpass\Examples\Database\User; database.read: Hallpass\Examples\Database\User; database.write: *, Hallpass\Examples\Database\User
 {
     $manager->find(User::class, 1);
     $manager->persist(new User());
+    $manager->remove(new User());
     $manager->flush();
 }

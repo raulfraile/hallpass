@@ -72,8 +72,23 @@ parameters:
             'Symfony\Bundle\FrameworkBundle\Controller\AbstractController::addFlash()': session
             'Symfony\Bundle\FrameworkBundle\Controller\AbstractController::file()': disk.read
             'Twig\Environment::render()': none
-            'Symfony\Bundle\SecurityBundle\Security::login()': session
-            'Symfony\Bundle\SecurityBundle\Security::logout()': session
+            'Symfony\Bundle\SecurityBundle\Security::login()': login
+            'Symfony\Bundle\SecurityBundle\Security::logout()': login
+            'Symfony\Bundle\SecurityBundle\Security::getUser()': user
+            'Symfony\Bundle\SecurityBundle\Security::getToken()': user
+            'Symfony\Bundle\SecurityBundle\Security::isGranted()': user
+            'Symfony\Bundle\SecurityBundle\Security::getAccessDecision()': user
+            'Symfony\Bundle\FrameworkBundle\Controller\AbstractController::getUser()': user
+            'Symfony\Bundle\FrameworkBundle\Controller\AbstractController::isGranted()': user
+            'Symfony\Bundle\FrameworkBundle\Controller\AbstractController::denyAccessUnlessGranted()': user
+            'Symfony\Bundle\FrameworkBundle\Controller\AbstractController::getAccessDecision()': user
+            'Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface::getToken()': user
+            'Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface::setToken()': login
+            'Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface::isGranted()': user
+            'Symfony\Component\Security\Http\Authentication\UserAuthenticatorInterface::authenticateUser()': login
+            'Symfony\Component\HttpFoundation\ResponseHeaderBag::setCookie()': cookie
+            'Symfony\Component\HttpFoundation\ResponseHeaderBag::clearCookie()': cookie
+            'Symfony\Component\HttpFoundation\ResponseHeaderBag::removeCookie()': cookie
             'Symfony\Component\Security\Http\Util\TargetPathTrait::saveTargetPath()': session
             'Symfony\Component\Security\Http\Util\TargetPathTrait::getTargetPath()': session
             'Symfony\Component\Security\Http\Util\TargetPathTrait::removeTargetPath()': session

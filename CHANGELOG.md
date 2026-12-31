@@ -4,6 +4,12 @@
 
 - Message buses: whoever sends a message also does what its handlers do. The buses of the project are found by
   themselves, and `buses` or `@hallpass-dispatches` declare the ones that use a container
+- New effects: `database.delete` and `database.schema`, that were part of `database.write`; `user` and `login`, that were
+  part of `session` in some cases; and `cookie`. **Update `hallpass.json` once**, and add `database.delete` to the limits
+  with `database.write` that also delete
+- `customEffects`: effects of your own, such as `payment`
+- A `DELETE` or `UPDATE` without conditions is shown with `(all rows)`
+- A name in `effects` that is not an effect is an error
 - Fixed: anonymous classes inside of the ignored namespaces, such as the ones of the tests, were not ignored
 
 ## 0.2.1 - 2026-12-31

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Hallpass\Rule;
 
 use Hallpass\Annotation\Annotations;
+use Hallpass\Effects;
 use PhpParser\Node;
 use PhpParser\Node\Stmt;
 use PHPStan\Analyser\Scope;
@@ -19,6 +20,8 @@ use PHPStan\Rules\RuleErrorBuilder;
  */
 final class AnnotationsRule implements Rule
 {
+    public function __construct(private Effects $effects) {}
+
     public function getNodeType(): string
     {
         return Stmt::class;
@@ -31,7 +34,7 @@ final class AnnotationsRule implements Rule
             return [];
         }
 
-        $annotations = new Annotations($comment->getText());
+        $annotations = new Annotations($comment->getText(), $this->effects);
         $messages = $annotations->errors;
         $isFunction = $node instanceof Stmt\ClassMethod || $node instanceof Stmt\Function_;
         if ([] !== $annotations->only && !$isFunction && !$node instanceof Stmt\ClassLike) {

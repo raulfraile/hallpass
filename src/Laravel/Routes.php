@@ -6,6 +6,7 @@ namespace Hallpass\Laravel;
 
 use Hallpass\Annotation\Annotations;
 use Hallpass\Collector\Pages;
+use Hallpass\Effects;
 use Hallpass\Graph\Graph;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
@@ -43,7 +44,7 @@ final class Routes
     /** @var array<string, string> closures of the current file, by position, and the function that they are */
     private array $closures = [];
 
-    public function __construct(private ReflectionProvider $reflectionProvider, private Pages $pages) {}
+    public function __construct(private ReflectionProvider $reflectionProvider, private Pages $pages, private Effects $effects) {}
 
     /**
      * Starts a file, and gives its routes: each one is a function that calls its action.
@@ -211,7 +212,7 @@ final class Routes
             foreach ($action->params as $parameter) {
                 $type = $parameter->type instanceof Node\NullableType ? $parameter->type->type : $parameter->type;
                 if ($type instanceof Node\Name && $parameter->var instanceof Expr\Variable && is_string($parameter->var->name) && $this->reflectionProvider->hasClass($type->toString())) {
-                    $calls = [...$calls, ...self::parameter($id, $line, $parameter->var->name, $this->reflectionProvider->getClass($type->toString()), $uri)];
+                    $calls = [...$calls, ...$this->parameter($id, $line, $parameter->var->name, $this->reflectionProvider->getClass($type->toString()), $uri)];
                 }
             }
         } else {
@@ -226,12 +227,12 @@ final class Routes
             $reflection = $controller->getNativeMethod($method);
             $name = $label.'  '.$controller->getName().('__invoke' === $method ? '' : '::'.$reflection->getName());
             if ($controller->hasConstructor()) {
-                $calls[] = self::call($id, $line, $controller, '__construct', true);
+                $calls[] = $this->call($id, $line, $controller, '__construct', true);
             }
-            $calls[] = self::call($id, $line, $controller, $method, false);
+            $calls[] = $this->call($id, $line, $controller, $method, false);
             foreach ($reflection->getVariants()[0]->getParameters() as $parameter) {
                 foreach (TypeCombinator::removeNull($parameter->getType())->getObjectClassReflections() as $type) {
-                    $calls = [...$calls, ...self::parameter($id, $line, $parameter->getName(), $type, $uri)];
+                    $calls = [...$calls, ...$this->parameter($id, $line, $parameter->getName(), $type, $uri)];
                 }
             }
         }
@@ -244,7 +245,7 @@ final class Routes
      *
      * @return list<CallRow>
      */
-    private static function parameter(string $id, int $line, string $name, ClassReflection $type, string $uri): array
+    private function parameter(string $id, int $line, string $name, ClassReflection $type, string $uri): array
     {
         if ($type->is(Models::MODEL)) {
             $snake = strtolower((string) preg_replace('/(?<=[a-z0-9])(?=[A-Z])/', '_', $name));
@@ -256,7 +257,7 @@ final class Routes
         if ($type->is(self::FORM)) {
             foreach (self::FORM_METHODS as $method) {
                 if ($type->hasNativeMethod($method) && !str_starts_with($type->getNativeMethod($method)->getDeclaringClass()->getName(), 'Illuminate\\')) {
-                    $rows[] = self::call($id, $line, $type, $method, true);
+                    $rows[] = $this->call($id, $line, $type, $method, true);
                 }
             }
         }
@@ -267,7 +268,7 @@ final class Routes
     /**
      * @return TargetRow
      */
-    private static function call(string $id, int $line, ClassReflection $class, string $method, bool $isHarmless): array
+    private function call(string $id, int $line, ClassReflection $class, string $method, bool $isHarmless): array
     {
         $reflection = $class->getNativeMethod($method);
         $short = substr((string) strrchr('\\'.$class->getName(), '\\'), 1);
@@ -275,7 +276,7 @@ final class Routes
         return [
             'call', $id, $line, strtolower($reflection->getDeclaringClass()->getName().'::'.$reflection->getName()), strtolower($class->getName()),
             strtolower($reflection->getName()), false, '__construct' === $method ? 'new '.$short.'()' : $short.'::'.$reflection->getName().'()',
-            (new Annotations($reflection->getDocComment()))->does, $isHarmless, [],
+            (new Annotations($reflection->getDocComment(), $this->effects))->does, $isHarmless, [],
         ];
     }
 

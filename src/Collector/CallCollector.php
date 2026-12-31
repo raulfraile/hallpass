@@ -7,6 +7,7 @@ namespace Hallpass\Collector;
 use Hallpass\Annotation\Annotations;
 use Hallpass\Catalogue\Catalogue;
 use Hallpass\Catalogue\EffectDetector;
+use Hallpass\Effects;
 use Hallpass\Graph\Graph;
 use Hallpass\Laravel\Models;
 use Hallpass\Laravel\Routes;
@@ -21,6 +22,7 @@ use PHPStan\Node\InFunctionNode;
 use PHPStan\Node\MethodCallableNode;
 use PHPStan\Node\StaticMethodCallableNode;
 use PHPStan\Reflection\ClassReflection;
+use PHPStan\Reflection\FunctionReflection;
 use PHPStan\Reflection\MethodReflection;
 use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Type\Type;
@@ -46,6 +48,7 @@ final class CallCollector implements Collector
         private Pages $pages,
         private Routes $routes,
         private Models $models,
+        private Effects $effects,
     ) {}
 
     public function getNodeType(): string
@@ -88,15 +91,21 @@ final class CallCollector implements Collector
         if ($isStart) {
             $display = $function instanceof MethodReflection ? $function->getDeclaringClass()->getDisplayName().'::'.$function->getName() : $name;
 
-            $annotations = new Annotations($node->getOriginalNode()->getDocComment()?->getText());
+            $annotations = new Annotations($node->getOriginalNode()->getDocComment()?->getText(), $this->effects);
             $only = $annotations->only;
             if ($scope->isInTrait()) {
                 $comment = $scope->getTraitReflection()->getNativeReflection()->getDocComment();
-                $only = [...$only, ...(new Annotations(false === $comment ? null : $comment))->only];
+                $only = [...$only, ...(new Annotations(false === $comment ? null : $comment, $this->effects))->only];
             }
 
             // An empty @hallpass-does would hide what this function does: AnnotationsRule reports it
-            return [['start', $id, $node->getStartLine(), $display, null !== $node->getOriginalNode()->getStmts(), $only, $annotations->does ?? [], null]];
+            $rows = [['start', $id, $node->getStartLine(), $display, null !== $node->getOriginalNode()->getStmts(), $only, $annotations->does ?? [], null]];
+            $attribute = $this->userAttribute($node, $function);
+            if (null !== $attribute) {
+                $rows[] = ['effect', $id, $node->getStartLine(), 'user', '#['.$attribute.']'];
+            }
+
+            return $rows;
         }
 
         return $this->withCaller($id, $node, $scope);
@@ -180,7 +189,7 @@ final class CallCollector implements Collector
         $name = $node->name->name;
         foreach (TypeCombinator::removeNull($scope->getType($node->var))->getObjectClassReflections() as $class) {
             if ($class->is(Models::MODEL) && !$class->hasNativeProperty($name) && $class->hasNativeMethod($name) && !str_starts_with($class->getNativeMethod($name)->getDeclaringClass()->getName(), 'Illuminate\\')) {
-                return [self::ownMethod($class, $name)];
+                return [$this->ownMethod($class, $name)];
             }
         }
 
@@ -190,14 +199,14 @@ final class CallCollector implements Collector
     /**
      * @return array{'call', string, string, string, bool, string, list<string>|null, bool, array<int, Message>}
      */
-    private static function ownMethod(ClassReflection $class, string $method): array
+    private function ownMethod(ClassReflection $class, string $method): array
     {
         $reflection = $class->getNativeMethod($method);
         $short = substr((string) strrchr('\\'.$class->getName(), '\\'), 1);
 
         return [
             'call', strtolower($reflection->getDeclaringClass()->getName().'::'.$reflection->getName()), strtolower($class->getName()), strtolower($reflection->getName()),
-            false, $short.'::'.$reflection->getName().'()', (new Annotations($reflection->getDocComment()))->does, false, [],
+            false, $short.'::'.$reflection->getName().'()', (new Annotations($reflection->getDocComment(), $this->effects))->does, false, [],
         ];
     }
 
@@ -295,7 +304,7 @@ final class CallCollector implements Collector
             return [['effect', 'unknown: '.$label, $label]];
         }
 
-        $annotations = new Annotations($function->getDocComment());
+        $annotations = new Annotations($function->getDocComment(), $this->effects);
         if ($annotations->dispatches) {
             return $this->effects('object(0):message', $node, null, $scope, $label);
         }
@@ -344,7 +353,7 @@ final class CallCollector implements Collector
                 $model = $class->hasNativeMethod($method) ? null : $this->models->model($type);
                 $queryScope = null !== $model ? Models::scope($model, $method) : null;
                 if (null !== $model && null !== $queryScope) {
-                    $rows[] = self::ownMethod($model, $queryScope);
+                    $rows[] = $this->ownMethod($model, $queryScope);
                 }
                 continue;
             }
@@ -356,7 +365,7 @@ final class CallCollector implements Collector
 
             $reflection = $class->getMethod($method, $scope);
             $declaring = $reflection->getDeclaringClass();
-            $annotations = new Annotations($reflection->getDocComment());
+            $annotations = new Annotations($reflection->getDocComment(), $this->effects);
             if ($annotations->dispatches) {
                 $rows = [...$rows, ...$this->effects('object(0):message', $node, $type, $scope, $label)];
                 continue;
@@ -393,6 +402,35 @@ final class CallCollector implements Collector
         }
 
         return false;
+    }
+
+    /**
+     * The attribute of Symfony that asks who the user is: show(#[CurrentUser] User $user), or #[IsGranted('ROLE_ADMIN')].
+     */
+    private function userAttribute(InClassMethodNode|InFunctionNode $node, FunctionReflection|MethodReflection $function): ?string
+    {
+        $method = $node->getOriginalNode();
+        foreach ($method->params as $parameter) {
+            if (isset(Attributes::of($parameter->attrGroups)['symfony\component\security\http\attribute\currentuser'])) {
+                return 'CurrentUser';
+            }
+        }
+        $isGranted = 'symfony\component\security\http\attribute\isgranted';
+        if (isset(Attributes::of($method->attrGroups)[$isGranted])) {
+            return 'IsGranted';
+        }
+        // In the class, it is for its actions
+        $class = $function instanceof MethodReflection ? $function->getDeclaringClass()->getNativeReflection() : null;
+        $hasRoute = [] !== array_intersect_key(Attributes::of($method->attrGroups), ['symfony\component\routing\attribute\route' => true, 'symfony\component\routing\annotation\route' => true]);
+        if (null !== $class && ($hasRoute || '__invoke' === $function->getName())) {
+            foreach ($class->getAttributes() as $attribute) {
+                if ($isGranted === strtolower($attribute->getName())) {
+                    return 'IsGranted';
+                }
+            }
+        }
+
+        return null;
     }
 
     /**

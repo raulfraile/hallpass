@@ -83,14 +83,37 @@ an interface does not limit the classes that implement it.
 
 ## Effects
 
-`database.read`, `database.write`, `network`, `disk.read`, `disk.write`, `email`, `message`, `cache`, `session`, `log`,
-`process`, `clock`, `random`, `environment` and `unknown`.
+| | |
+|---|---|
+| Data | `database.read`, `database.write`, `database.delete`, `database.schema`, `disk.read`, `disk.write`, `cache` |
+| Outside | `network`, `email`, `message`, `process` |
+| Visitor | `user` (asks who it is, or what they may do), `login` (changes who is logged in), `session`, `cookie` |
+| Others | `log`, `clock`, `random`, `environment`, `unknown` |
+
+A route that writes and does not have `user` never asks who is there. It may be right, or it may be a problem. Rules that
+are only in the configuration, such as `access_control` in `security.yaml`, are not seen.
+If the project has its own login, tell Hallpass which method asks for the user, such as `'App\Auth\Sessions::current()': user`
+in `effects`.
+
+A `DELETE` or `UPDATE` without conditions says so: `database.delete: orders (all rows)`.
 
 Hallpass already knows the functions of PHP, and the most used parts of Symfony, Laravel, Doctrine, Guzzle and the PSR
 interfaces.
 It looks at the arguments: a `SELECT` reads and a `DELETE` writes, `php://memory` is not the disk, and
 `new DateTimeImmutable('2020-01-01')` does not need the clock. Tables, hosts and messages are shown if they are written in
 the code, and `*` if they are only known when it runs.
+
+You can add your own effects, and use them in limits, annotations and the file:
+
+```neon
+parameters:
+    hallpass:
+        customEffects: [payment, ai]
+        effects:
+            'App\StripeGateway::charge()': payment
+        limits:
+            'App\Import\*': [database.read, database.write] # it never charges
+```
 
 `unknown` is a call that Hallpass cannot follow, such as a library that it does not know. Tell it what it does:
 

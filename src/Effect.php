@@ -11,6 +11,9 @@ enum Effect: string
 {
     case DatabaseRead = 'database.read';
     case DatabaseWrite = 'database.write';
+    case DatabaseDelete = 'database.delete';
+    /** Creates, changes or removes tables */
+    case DatabaseSchema = 'database.schema';
     case Network = 'network';
     case DiskRead = 'disk.read';
     case DiskWrite = 'disk.write';
@@ -18,6 +21,11 @@ enum Effect: string
     case Message = 'message';
     case Cache = 'cache';
     case Session = 'session';
+    case Cookie = 'cookie';
+    /** Asks who is logged in, or what they may do */
+    case User = 'user';
+    /** Changes who is logged in */
+    case Login = 'login';
     case Log = 'log';
     case Process = 'process';
     case Clock = 'clock';

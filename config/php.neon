@@ -127,6 +127,8 @@ parameters:
             'error_log()': log
             'trigger_error()': log
             'syslog()': log
+            'setcookie()': cookie
+            'setrawcookie()': cookie
             'session_start()': session
             'session_destroy()': session
             'session_regenerate_id()': session
@@ -475,8 +477,6 @@ parameters:
             - 'sodium_*()'
             - 'header*()'
             - 'http_response_code()'
-            - 'setcookie()'
-            - 'setrawcookie()'
             - 'setlocale()'
             - 'date_*()'
             - 'timezone_*()'

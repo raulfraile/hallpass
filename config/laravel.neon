@@ -10,11 +10,11 @@ parameters:
             'Illuminate\Database\Eloquent\Model::update()': 'self():database.write'
             'Illuminate\Database\Eloquent\Model::updateQuietly()': 'self():database.write'
             'Illuminate\Database\Eloquent\Model::updateOrFail()': 'self():database.write'
-            'Illuminate\Database\Eloquent\Model::delete()': 'self():database.write'
-            'Illuminate\Database\Eloquent\Model::deleteQuietly()': 'self():database.write'
-            'Illuminate\Database\Eloquent\Model::deleteOrFail()': 'self():database.write'
-            'Illuminate\Database\Eloquent\Model::destroy()': 'self():database.write'
-            'Illuminate\Database\Eloquent\Model::forceDestroy()': 'self():database.write'
+            'Illuminate\Database\Eloquent\Model::delete()': 'self():database.delete'
+            'Illuminate\Database\Eloquent\Model::deleteQuietly()': 'self():database.delete'
+            'Illuminate\Database\Eloquent\Model::deleteOrFail()': 'self():database.delete'
+            'Illuminate\Database\Eloquent\Model::destroy()': 'self():database.delete'
+            'Illuminate\Database\Eloquent\Model::forceDestroy()': 'self():database.delete'
             'Illuminate\Database\Eloquent\Model::touch()': 'self():database.write'
             'Illuminate\Database\Eloquent\Model::touchQuietly()': 'self():database.write'
             'Illuminate\Database\Eloquent\Model::touchOwners()': 'self():database.write'
@@ -28,8 +28,8 @@ parameters:
             'Illuminate\Database\Eloquent\Model::decrement()': 'self():database.write'
             'Illuminate\Database\Eloquent\Model::incrementEach()': 'self():database.write'
             'Illuminate\Database\Eloquent\Model::decrementEach()': 'self():database.write'
-            'Illuminate\Database\Eloquent\Model::forceDelete()': 'self():database.write'
-            'Illuminate\Database\Eloquent\Model::truncate()': 'self():database.write'
+            'Illuminate\Database\Eloquent\Model::forceDelete()': 'self():database.delete'
+            'Illuminate\Database\Eloquent\Model::truncate()': 'self():database.delete'
             'Illuminate\Database\Eloquent\Model::create()': 'self():database.write'
             'Illuminate\Database\Eloquent\Model::createQuietly()': 'self():database.write'
             'Illuminate\Database\Eloquent\Model::forceCreate()': 'self():database.write'
@@ -78,7 +78,7 @@ parameters:
             'Illuminate\Database\Eloquent\Model::__callStatic()': 'self():database.read'
             'Illuminate\Database\Eloquent\Model::*()': none
             'Illuminate\Database\Eloquent\SoftDeletes::restore()': 'self():database.write'
-            'Illuminate\Database\Eloquent\SoftDeletes::forceDelete()': 'self():database.write'
+            'Illuminate\Database\Eloquent\SoftDeletes::forceDelete()': 'self():database.delete'
             'Illuminate\Database\Eloquent\Builder::insert()': 'model():database.write'
             'Illuminate\Database\Eloquent\Builder::insertGetId()': 'model():database.write'
             'Illuminate\Database\Eloquent\Builder::insertOrIgnore()': 'model():database.write'
@@ -90,9 +90,9 @@ parameters:
             'Illuminate\Database\Eloquent\Builder::decrement()': 'model():database.write'
             'Illuminate\Database\Eloquent\Builder::incrementEach()': 'model():database.write'
             'Illuminate\Database\Eloquent\Builder::decrementEach()': 'model():database.write'
-            'Illuminate\Database\Eloquent\Builder::delete()': 'model():database.write'
-            'Illuminate\Database\Eloquent\Builder::forceDelete()': 'model():database.write'
-            'Illuminate\Database\Eloquent\Builder::truncate()': 'model():database.write'
+            'Illuminate\Database\Eloquent\Builder::delete()': 'model():database.delete'
+            'Illuminate\Database\Eloquent\Builder::forceDelete()': 'model():database.delete'
+            'Illuminate\Database\Eloquent\Builder::truncate()': 'model():database.delete'
             'Illuminate\Database\Eloquent\Builder::create()': 'model():database.write'
             'Illuminate\Database\Eloquent\Builder::createQuietly()': 'model():database.write'
             'Illuminate\Database\Eloquent\Builder::forceCreate()': 'model():database.write'
@@ -126,9 +126,9 @@ parameters:
             'Illuminate\Database\Query\Builder::decrement()': 'model():database.write'
             'Illuminate\Database\Query\Builder::incrementEach()': 'model():database.write'
             'Illuminate\Database\Query\Builder::decrementEach()': 'model():database.write'
-            'Illuminate\Database\Query\Builder::delete()': 'model():database.write'
-            'Illuminate\Database\Query\Builder::forceDelete()': 'model():database.write'
-            'Illuminate\Database\Query\Builder::truncate()': 'model():database.write'
+            'Illuminate\Database\Query\Builder::delete()': 'model():database.delete'
+            'Illuminate\Database\Query\Builder::forceDelete()': 'model():database.delete'
+            'Illuminate\Database\Query\Builder::truncate()': 'model():database.delete'
             'Illuminate\Database\Query\Builder::create()': 'model():database.write'
             'Illuminate\Database\Query\Builder::createQuietly()': 'model():database.write'
             'Illuminate\Database\Query\Builder::forceCreate()': 'model():database.write'
@@ -162,9 +162,9 @@ parameters:
             'Illuminate\Contracts\Database\Query\Builder::decrement()': 'model():database.write'
             'Illuminate\Contracts\Database\Query\Builder::incrementEach()': 'model():database.write'
             'Illuminate\Contracts\Database\Query\Builder::decrementEach()': 'model():database.write'
-            'Illuminate\Contracts\Database\Query\Builder::delete()': 'model():database.write'
-            'Illuminate\Contracts\Database\Query\Builder::forceDelete()': 'model():database.write'
-            'Illuminate\Contracts\Database\Query\Builder::truncate()': 'model():database.write'
+            'Illuminate\Contracts\Database\Query\Builder::delete()': 'model():database.delete'
+            'Illuminate\Contracts\Database\Query\Builder::forceDelete()': 'model():database.delete'
+            'Illuminate\Contracts\Database\Query\Builder::truncate()': 'model():database.delete'
             'Illuminate\Contracts\Database\Query\Builder::create()': 'model():database.write'
             'Illuminate\Contracts\Database\Query\Builder::createQuietly()': 'model():database.write'
             'Illuminate\Contracts\Database\Query\Builder::forceCreate()': 'model():database.write'
@@ -198,9 +198,9 @@ parameters:
             'Illuminate\Contracts\Database\Eloquent\Builder::decrement()': 'model():database.write'
             'Illuminate\Contracts\Database\Eloquent\Builder::incrementEach()': 'model():database.write'
             'Illuminate\Contracts\Database\Eloquent\Builder::decrementEach()': 'model():database.write'
-            'Illuminate\Contracts\Database\Eloquent\Builder::delete()': 'model():database.write'
-            'Illuminate\Contracts\Database\Eloquent\Builder::forceDelete()': 'model():database.write'
-            'Illuminate\Contracts\Database\Eloquent\Builder::truncate()': 'model():database.write'
+            'Illuminate\Contracts\Database\Eloquent\Builder::delete()': 'model():database.delete'
+            'Illuminate\Contracts\Database\Eloquent\Builder::forceDelete()': 'model():database.delete'
+            'Illuminate\Contracts\Database\Eloquent\Builder::truncate()': 'model():database.delete'
             'Illuminate\Contracts\Database\Eloquent\Builder::create()': 'model():database.write'
             'Illuminate\Contracts\Database\Eloquent\Builder::createQuietly()': 'model():database.write'
             'Illuminate\Contracts\Database\Eloquent\Builder::forceCreate()': 'model():database.write'
@@ -234,9 +234,9 @@ parameters:
             'Illuminate\Database\Eloquent\Relations\Relation::decrement()': 'model():database.write'
             'Illuminate\Database\Eloquent\Relations\Relation::incrementEach()': 'model():database.write'
             'Illuminate\Database\Eloquent\Relations\Relation::decrementEach()': 'model():database.write'
-            'Illuminate\Database\Eloquent\Relations\Relation::delete()': 'model():database.write'
-            'Illuminate\Database\Eloquent\Relations\Relation::forceDelete()': 'model():database.write'
-            'Illuminate\Database\Eloquent\Relations\Relation::truncate()': 'model():database.write'
+            'Illuminate\Database\Eloquent\Relations\Relation::delete()': 'model():database.delete'
+            'Illuminate\Database\Eloquent\Relations\Relation::forceDelete()': 'model():database.delete'
+            'Illuminate\Database\Eloquent\Relations\Relation::truncate()': 'model():database.delete'
             'Illuminate\Database\Eloquent\Relations\Relation::create()': 'model():database.write'
             'Illuminate\Database\Eloquent\Relations\Relation::createQuietly()': 'model():database.write'
             'Illuminate\Database\Eloquent\Relations\Relation::forceCreate()': 'model():database.write'
@@ -256,7 +256,7 @@ parameters:
             'Illuminate\Database\Eloquent\Relations\Relation::saveMany()': 'model():database.write'
             'Illuminate\Database\Eloquent\Relations\Relation::saveManyQuietly()': 'model():database.write'
             'Illuminate\Database\Eloquent\Relations\Relation::attach()': 'database.write: *'
-            'Illuminate\Database\Eloquent\Relations\Relation::detach()': 'database.write: *'
+            'Illuminate\Database\Eloquent\Relations\Relation::detach()': 'database.delete: *'
             'Illuminate\Database\Eloquent\Relations\Relation::sync()': 'database.write: *'
             'Illuminate\Database\Eloquent\Relations\Relation::syncWithoutDetaching()': 'database.write: *'
             'Illuminate\Database\Eloquent\Relations\Relation::syncWithPivotValues()': 'database.write: *'
@@ -272,7 +272,7 @@ parameters:
             'Illuminate\Support\Facades\DB::selectResultSets()': 'sql(0):database.read'
             'Illuminate\Support\Facades\DB::insert()': 'sql(0):database.write'
             'Illuminate\Support\Facades\DB::update()': 'sql(0):database.write'
-            'Illuminate\Support\Facades\DB::delete()': 'sql(0):database.write'
+            'Illuminate\Support\Facades\DB::delete()': 'sql(0):database.delete'
             'Illuminate\Support\Facades\DB::statement()': 'sql(0):database.write'
             'Illuminate\Support\Facades\DB::affectingStatement()': 'sql(0):database.write'
             'Illuminate\Support\Facades\DB::unprepared()': 'sql(0):database.write'
@@ -286,7 +286,7 @@ parameters:
             'Illuminate\Database\ConnectionInterface::selectResultSets()': 'sql(0):database.read'
             'Illuminate\Database\ConnectionInterface::insert()': 'sql(0):database.write'
             'Illuminate\Database\ConnectionInterface::update()': 'sql(0):database.write'
-            'Illuminate\Database\ConnectionInterface::delete()': 'sql(0):database.write'
+            'Illuminate\Database\ConnectionInterface::delete()': 'sql(0):database.delete'
             'Illuminate\Database\ConnectionInterface::statement()': 'sql(0):database.write'
             'Illuminate\Database\ConnectionInterface::affectingStatement()': 'sql(0):database.write'
             'Illuminate\Database\ConnectionInterface::unprepared()': 'sql(0):database.write'
@@ -300,7 +300,7 @@ parameters:
             'Illuminate\Database\Connection::selectResultSets()': 'sql(0):database.read'
             'Illuminate\Database\Connection::insert()': 'sql(0):database.write'
             'Illuminate\Database\Connection::update()': 'sql(0):database.write'
-            'Illuminate\Database\Connection::delete()': 'sql(0):database.write'
+            'Illuminate\Database\Connection::delete()': 'sql(0):database.delete'
             'Illuminate\Database\Connection::statement()': 'sql(0):database.write'
             'Illuminate\Database\Connection::affectingStatement()': 'sql(0):database.write'
             'Illuminate\Database\Connection::unprepared()': 'sql(0):database.write'
@@ -314,7 +314,7 @@ parameters:
             'Illuminate\Database\DatabaseManager::selectResultSets()': 'sql(0):database.read'
             'Illuminate\Database\DatabaseManager::insert()': 'sql(0):database.write'
             'Illuminate\Database\DatabaseManager::update()': 'sql(0):database.write'
-            'Illuminate\Database\DatabaseManager::delete()': 'sql(0):database.write'
+            'Illuminate\Database\DatabaseManager::delete()': 'sql(0):database.delete'
             'Illuminate\Database\DatabaseManager::statement()': 'sql(0):database.write'
             'Illuminate\Database\DatabaseManager::affectingStatement()': 'sql(0):database.write'
             'Illuminate\Database\DatabaseManager::unprepared()': 'sql(0):database.write'
@@ -916,101 +916,101 @@ parameters:
             'Illuminate\Console\Concerns\CallsCommands::callSilent()': 'unknown: another command'
             'Illuminate\Console\Concerns\CallsCommands::callSilently()': 'unknown: another command'
             'Illuminate\Console\Concerns\CallsCommands::runCommand()': 'unknown: another command'
-            'Illuminate\Support\Facades\Auth::attempt()': session
-            'Illuminate\Support\Facades\Auth::attemptWhen()': session
-            'Illuminate\Support\Facades\Auth::login()': session
-            'Illuminate\Support\Facades\Auth::loginUsingId()': session
-            'Illuminate\Support\Facades\Auth::logout()': session
-            'Illuminate\Support\Facades\Auth::logoutCurrentDevice()': session
-            'Illuminate\Support\Facades\Auth::logoutOtherDevices()': session
-            'Illuminate\Support\Facades\Auth::once()': session
-            'Illuminate\Support\Facades\Auth::onceUsingId()': session
-            'Illuminate\Support\Facades\Auth::user()': session
-            'Illuminate\Support\Facades\Auth::id()': session
-            'Illuminate\Support\Facades\Auth::check()': session
-            'Illuminate\Support\Facades\Auth::guest()': session
-            'Illuminate\Support\Facades\Auth::authenticate()': session
-            'Illuminate\Support\Facades\Auth::hasUser()': session
-            'Illuminate\Support\Facades\Auth::validate()': session
-            'Illuminate\Support\Facades\Auth::viaRemember()': session
+            'Illuminate\Support\Facades\Auth::attempt()': login
+            'Illuminate\Support\Facades\Auth::attemptWhen()': login
+            'Illuminate\Support\Facades\Auth::login()': login
+            'Illuminate\Support\Facades\Auth::loginUsingId()': login
+            'Illuminate\Support\Facades\Auth::logout()': login
+            'Illuminate\Support\Facades\Auth::logoutCurrentDevice()': login
+            'Illuminate\Support\Facades\Auth::logoutOtherDevices()': login
+            'Illuminate\Support\Facades\Auth::once()': login
+            'Illuminate\Support\Facades\Auth::onceUsingId()': login
+            'Illuminate\Support\Facades\Auth::user()': user
+            'Illuminate\Support\Facades\Auth::id()': user
+            'Illuminate\Support\Facades\Auth::check()': user
+            'Illuminate\Support\Facades\Auth::guest()': user
+            'Illuminate\Support\Facades\Auth::authenticate()': user
+            'Illuminate\Support\Facades\Auth::hasUser()': user
+            'Illuminate\Support\Facades\Auth::validate()': user
+            'Illuminate\Support\Facades\Auth::viaRemember()': user
             'Illuminate\Support\Facades\Auth::*()': none
-            'Illuminate\Contracts\Auth\Guard::attempt()': session
-            'Illuminate\Contracts\Auth\Guard::attemptWhen()': session
-            'Illuminate\Contracts\Auth\Guard::login()': session
-            'Illuminate\Contracts\Auth\Guard::loginUsingId()': session
-            'Illuminate\Contracts\Auth\Guard::logout()': session
-            'Illuminate\Contracts\Auth\Guard::logoutCurrentDevice()': session
-            'Illuminate\Contracts\Auth\Guard::logoutOtherDevices()': session
-            'Illuminate\Contracts\Auth\Guard::once()': session
-            'Illuminate\Contracts\Auth\Guard::onceUsingId()': session
-            'Illuminate\Contracts\Auth\Guard::user()': session
-            'Illuminate\Contracts\Auth\Guard::id()': session
-            'Illuminate\Contracts\Auth\Guard::check()': session
-            'Illuminate\Contracts\Auth\Guard::guest()': session
-            'Illuminate\Contracts\Auth\Guard::authenticate()': session
-            'Illuminate\Contracts\Auth\Guard::hasUser()': session
-            'Illuminate\Contracts\Auth\Guard::validate()': session
-            'Illuminate\Contracts\Auth\Guard::viaRemember()': session
+            'Illuminate\Contracts\Auth\Guard::attempt()': login
+            'Illuminate\Contracts\Auth\Guard::attemptWhen()': login
+            'Illuminate\Contracts\Auth\Guard::login()': login
+            'Illuminate\Contracts\Auth\Guard::loginUsingId()': login
+            'Illuminate\Contracts\Auth\Guard::logout()': login
+            'Illuminate\Contracts\Auth\Guard::logoutCurrentDevice()': login
+            'Illuminate\Contracts\Auth\Guard::logoutOtherDevices()': login
+            'Illuminate\Contracts\Auth\Guard::once()': login
+            'Illuminate\Contracts\Auth\Guard::onceUsingId()': login
+            'Illuminate\Contracts\Auth\Guard::user()': user
+            'Illuminate\Contracts\Auth\Guard::id()': user
+            'Illuminate\Contracts\Auth\Guard::check()': user
+            'Illuminate\Contracts\Auth\Guard::guest()': user
+            'Illuminate\Contracts\Auth\Guard::authenticate()': user
+            'Illuminate\Contracts\Auth\Guard::hasUser()': user
+            'Illuminate\Contracts\Auth\Guard::validate()': user
+            'Illuminate\Contracts\Auth\Guard::viaRemember()': user
             'Illuminate\Contracts\Auth\Guard::*()': none
-            'Illuminate\Contracts\Auth\StatefulGuard::attempt()': session
-            'Illuminate\Contracts\Auth\StatefulGuard::attemptWhen()': session
-            'Illuminate\Contracts\Auth\StatefulGuard::login()': session
-            'Illuminate\Contracts\Auth\StatefulGuard::loginUsingId()': session
-            'Illuminate\Contracts\Auth\StatefulGuard::logout()': session
-            'Illuminate\Contracts\Auth\StatefulGuard::logoutCurrentDevice()': session
-            'Illuminate\Contracts\Auth\StatefulGuard::logoutOtherDevices()': session
-            'Illuminate\Contracts\Auth\StatefulGuard::once()': session
-            'Illuminate\Contracts\Auth\StatefulGuard::onceUsingId()': session
-            'Illuminate\Contracts\Auth\StatefulGuard::user()': session
-            'Illuminate\Contracts\Auth\StatefulGuard::id()': session
-            'Illuminate\Contracts\Auth\StatefulGuard::check()': session
-            'Illuminate\Contracts\Auth\StatefulGuard::guest()': session
-            'Illuminate\Contracts\Auth\StatefulGuard::authenticate()': session
-            'Illuminate\Contracts\Auth\StatefulGuard::hasUser()': session
-            'Illuminate\Contracts\Auth\StatefulGuard::validate()': session
-            'Illuminate\Contracts\Auth\StatefulGuard::viaRemember()': session
+            'Illuminate\Contracts\Auth\StatefulGuard::attempt()': login
+            'Illuminate\Contracts\Auth\StatefulGuard::attemptWhen()': login
+            'Illuminate\Contracts\Auth\StatefulGuard::login()': login
+            'Illuminate\Contracts\Auth\StatefulGuard::loginUsingId()': login
+            'Illuminate\Contracts\Auth\StatefulGuard::logout()': login
+            'Illuminate\Contracts\Auth\StatefulGuard::logoutCurrentDevice()': login
+            'Illuminate\Contracts\Auth\StatefulGuard::logoutOtherDevices()': login
+            'Illuminate\Contracts\Auth\StatefulGuard::once()': login
+            'Illuminate\Contracts\Auth\StatefulGuard::onceUsingId()': login
+            'Illuminate\Contracts\Auth\StatefulGuard::user()': user
+            'Illuminate\Contracts\Auth\StatefulGuard::id()': user
+            'Illuminate\Contracts\Auth\StatefulGuard::check()': user
+            'Illuminate\Contracts\Auth\StatefulGuard::guest()': user
+            'Illuminate\Contracts\Auth\StatefulGuard::authenticate()': user
+            'Illuminate\Contracts\Auth\StatefulGuard::hasUser()': user
+            'Illuminate\Contracts\Auth\StatefulGuard::validate()': user
+            'Illuminate\Contracts\Auth\StatefulGuard::viaRemember()': user
             'Illuminate\Contracts\Auth\StatefulGuard::*()': none
-            'Illuminate\Contracts\Auth\Factory::attempt()': session
-            'Illuminate\Contracts\Auth\Factory::attemptWhen()': session
-            'Illuminate\Contracts\Auth\Factory::login()': session
-            'Illuminate\Contracts\Auth\Factory::loginUsingId()': session
-            'Illuminate\Contracts\Auth\Factory::logout()': session
-            'Illuminate\Contracts\Auth\Factory::logoutCurrentDevice()': session
-            'Illuminate\Contracts\Auth\Factory::logoutOtherDevices()': session
-            'Illuminate\Contracts\Auth\Factory::once()': session
-            'Illuminate\Contracts\Auth\Factory::onceUsingId()': session
-            'Illuminate\Contracts\Auth\Factory::user()': session
-            'Illuminate\Contracts\Auth\Factory::id()': session
-            'Illuminate\Contracts\Auth\Factory::check()': session
-            'Illuminate\Contracts\Auth\Factory::guest()': session
-            'Illuminate\Contracts\Auth\Factory::authenticate()': session
-            'Illuminate\Contracts\Auth\Factory::hasUser()': session
-            'Illuminate\Contracts\Auth\Factory::validate()': session
-            'Illuminate\Contracts\Auth\Factory::viaRemember()': session
+            'Illuminate\Contracts\Auth\Factory::attempt()': login
+            'Illuminate\Contracts\Auth\Factory::attemptWhen()': login
+            'Illuminate\Contracts\Auth\Factory::login()': login
+            'Illuminate\Contracts\Auth\Factory::loginUsingId()': login
+            'Illuminate\Contracts\Auth\Factory::logout()': login
+            'Illuminate\Contracts\Auth\Factory::logoutCurrentDevice()': login
+            'Illuminate\Contracts\Auth\Factory::logoutOtherDevices()': login
+            'Illuminate\Contracts\Auth\Factory::once()': login
+            'Illuminate\Contracts\Auth\Factory::onceUsingId()': login
+            'Illuminate\Contracts\Auth\Factory::user()': user
+            'Illuminate\Contracts\Auth\Factory::id()': user
+            'Illuminate\Contracts\Auth\Factory::check()': user
+            'Illuminate\Contracts\Auth\Factory::guest()': user
+            'Illuminate\Contracts\Auth\Factory::authenticate()': user
+            'Illuminate\Contracts\Auth\Factory::hasUser()': user
+            'Illuminate\Contracts\Auth\Factory::validate()': user
+            'Illuminate\Contracts\Auth\Factory::viaRemember()': user
             'Illuminate\Contracts\Auth\Factory::*()': none
-            'Illuminate\Auth\AuthManager::attempt()': session
-            'Illuminate\Auth\AuthManager::attemptWhen()': session
-            'Illuminate\Auth\AuthManager::login()': session
-            'Illuminate\Auth\AuthManager::loginUsingId()': session
-            'Illuminate\Auth\AuthManager::logout()': session
-            'Illuminate\Auth\AuthManager::logoutCurrentDevice()': session
-            'Illuminate\Auth\AuthManager::logoutOtherDevices()': session
-            'Illuminate\Auth\AuthManager::once()': session
-            'Illuminate\Auth\AuthManager::onceUsingId()': session
-            'Illuminate\Auth\AuthManager::user()': session
-            'Illuminate\Auth\AuthManager::id()': session
-            'Illuminate\Auth\AuthManager::check()': session
-            'Illuminate\Auth\AuthManager::guest()': session
-            'Illuminate\Auth\AuthManager::authenticate()': session
-            'Illuminate\Auth\AuthManager::hasUser()': session
-            'Illuminate\Auth\AuthManager::validate()': session
-            'Illuminate\Auth\AuthManager::viaRemember()': session
+            'Illuminate\Auth\AuthManager::attempt()': login
+            'Illuminate\Auth\AuthManager::attemptWhen()': login
+            'Illuminate\Auth\AuthManager::login()': login
+            'Illuminate\Auth\AuthManager::loginUsingId()': login
+            'Illuminate\Auth\AuthManager::logout()': login
+            'Illuminate\Auth\AuthManager::logoutCurrentDevice()': login
+            'Illuminate\Auth\AuthManager::logoutOtherDevices()': login
+            'Illuminate\Auth\AuthManager::once()': login
+            'Illuminate\Auth\AuthManager::onceUsingId()': login
+            'Illuminate\Auth\AuthManager::user()': user
+            'Illuminate\Auth\AuthManager::id()': user
+            'Illuminate\Auth\AuthManager::check()': user
+            'Illuminate\Auth\AuthManager::guest()': user
+            'Illuminate\Auth\AuthManager::authenticate()': user
+            'Illuminate\Auth\AuthManager::hasUser()': user
+            'Illuminate\Auth\AuthManager::validate()': user
+            'Illuminate\Auth\AuthManager::viaRemember()': user
             'Illuminate\Auth\AuthManager::*()': none
-            'Illuminate\Auth\AuthManager::__call()': session
+            'Illuminate\Auth\AuthManager::__call()': user
             'Illuminate\Support\Facades\Password::sendResetLink()': 'email+database.write: *'
             'Illuminate\Support\Facades\Password::reset()': 'database.write: *'
             'Illuminate\Support\Facades\Password::createToken()': 'database.write: *'
-            'Illuminate\Support\Facades\Password::deleteToken()': 'database.write: *'
+            'Illuminate\Support\Facades\Password::deleteToken()': 'database.delete: *'
             'Illuminate\Support\Facades\Password::*()': none
             'Illuminate\Support\Facades\Hash::make()': random
             'Illuminate\Support\Facades\Hash::*()': none
@@ -1034,7 +1034,7 @@ parameters:
             'Illuminate\Support\Facades\Schema::defaultStringLength()': none
             'Illuminate\Support\Facades\Schema::morphUsingUuids()': none
             'Illuminate\Support\Facades\Schema::morphUsingUlids()': none
-            'Illuminate\Support\Facades\Schema::*()': 'database.write: *'
+            'Illuminate\Support\Facades\Schema::*()': 'database.schema: *'
             'Illuminate\Support\Facades\Date::now()': clock
             'Illuminate\Support\Facades\Date::today()': clock
             'Illuminate\Support\Facades\Date::tomorrow()': clock
@@ -1048,9 +1048,33 @@ parameters:
             'Illuminate\Support\Facades\Blade::*()': none
             'Illuminate\Support\Facades\Config::*()': none
             'Illuminate\Support\Facades\Context::*()': none
+            'Illuminate\Support\Facades\Cookie::queue()': cookie
+            'Illuminate\Support\Facades\Cookie::expire()': cookie
             'Illuminate\Support\Facades\Cookie::*()': none
+            'Illuminate\Contracts\Cookie\QueueingFactory::queue()': cookie
+            'Illuminate\Http\ResponseTrait::cookie()': cookie
+            'Illuminate\Http\ResponseTrait::withCookie()': cookie
+            'Illuminate\Http\ResponseTrait::withoutCookie()': cookie
             'Illuminate\Support\Facades\Exceptions::*()': none
+            'Illuminate\Support\Facades\Gate::allows()': user
+            'Illuminate\Support\Facades\Gate::denies()': user
+            'Illuminate\Support\Facades\Gate::check()': user
+            'Illuminate\Support\Facades\Gate::any()': user
+            'Illuminate\Support\Facades\Gate::none()': user
+            'Illuminate\Support\Facades\Gate::authorize()': user
+            'Illuminate\Support\Facades\Gate::inspect()': user
+            'Illuminate\Support\Facades\Gate::raw()': user
             'Illuminate\Support\Facades\Gate::*()': none
+            'Illuminate\Contracts\Auth\Access\Gate::allows()': user
+            'Illuminate\Contracts\Auth\Access\Gate::denies()': user
+            'Illuminate\Contracts\Auth\Access\Gate::check()': user
+            'Illuminate\Contracts\Auth\Access\Gate::any()': user
+            'Illuminate\Contracts\Auth\Access\Gate::authorize()': user
+            'Illuminate\Contracts\Auth\Access\Gate::inspect()': user
+            'Illuminate\Contracts\Auth\Access\Gate::raw()': user
+            'Illuminate\Foundation\Auth\Access\AuthorizesRequests::authorize()': user
+            'Illuminate\Foundation\Auth\Access\AuthorizesRequests::authorizeForUser()': user
+            'Illuminate\Http\Request::user()': user
             'Illuminate\Support\Facades\Lang::*()': none
             'Illuminate\Support\Facades\MaintenanceMode::*()': none
             'Illuminate\Support\Facades\ParallelTesting::*()': none

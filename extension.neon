@@ -10,6 +10,7 @@ parametersSchema:
         limits: arrayOf(listOf(string()), string())
         effects: arrayOf(string(), string())
         harmless: listOf(string())
+        customEffects: listOf(string())
         buses: listOf(string())
         entryPoints: listOf(string())
         pages: listOf(string())
@@ -20,6 +21,7 @@ parameters:
     hallpass:
         file: %currentWorkingDirectory%/hallpass.json
         limits: []
+        customEffects: []
         buses: []
         entryPoints: []
         pages: []
@@ -28,6 +30,10 @@ parameters:
             - '*\Tests\*'
 
 services:
+    -
+        class: Hallpass\Effects
+        arguments:
+            custom: %hallpass.customEffects%
     -
         class: Hallpass\Catalogue\Catalogue
         arguments:

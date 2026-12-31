@@ -3,6 +3,9 @@ parameters:
     hallpass:
         effects:
             'Hallpass\Examples\php\payment()': network
+            'Hallpass\Examples\Users\Shop::charge()': payment
+        customEffects:
+            - payment
         buses:
             - 'Hallpass\Examples\Buses\DeclaredBus::send()'
         ignore:

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hallpass\Catalogue;
 
+use Hallpass\Effects;
 use Hallpass\Pattern;
 use InvalidArgumentException;
 use PHPStan\Reflection\ClassReflection;
@@ -35,7 +36,7 @@ final class Catalogue
      * @param list<string>          $harmless
      * @param list<string>          $buses    methods that send their first argument to its handler
      */
-    public function __construct(private ReflectionProvider $reflectionProvider, array $effects, array $harmless, array $buses = [])
+    public function __construct(private ReflectionProvider $reflectionProvider, Effects $known, array $effects, array $harmless, array $buses = [])
     {
         foreach ($buses as $name) {
             if (!str_ends_with($name, '()') || !str_contains($name, '::')) {
@@ -46,6 +47,9 @@ final class Catalogue
         foreach ($effects as $name => $effect) {
             if (!str_ends_with($name, '()')) {
                 throw new InvalidArgumentException(sprintf('"%s" is not valid in hallpass.effects: write "function()", "Class::method()" or "Class::*()".', $name));
+            }
+            if (!$known->isValid($effect)) {
+                throw new InvalidArgumentException(sprintf('"%s" is not an effect, in "%s" of hallpass.effects. Use one of these, or add yours to hallpass.customEffects: %s.', $effect, $name, implode(', ', $known->names)));
             }
             $key = strtolower(ltrim(substr($name, 0, -2), '\\'));
             $parts = explode('::', $key, 2);

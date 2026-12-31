@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hallpass\Tests\Annotation;
 
+use Hallpass\Effects;
 use Hallpass\Rule\AnnotationsRule;
 use PHPStan\Rules\Rule;
 use PHPStan\Testing\RuleTestCase;
@@ -15,7 +16,7 @@ final class AnnotationsRuleTest extends RuleTestCase
 {
     protected function getRule(): Rule
     {
-        return new AnnotationsRule();
+        return new AnnotationsRule(new Effects());
     }
 
     public function testMistakes(): void

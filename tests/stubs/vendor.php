@@ -102,3 +102,17 @@ namespace Vendor {
     /** @hallpass-does random */
     function declared(): void {}
 }
+namespace Symfony\Bundle\SecurityBundle {
+    class Security
+    {
+        public function getUser(): ?object { return null; }
+        public function login(object $user): void {}
+    }
+}
+namespace Symfony\Component\Security\Http\Attribute {
+    #[\Attribute(\Attribute::TARGET_PARAMETER)] class CurrentUser {}
+    #[\Attribute(\Attribute::TARGET_ALL)] class IsGranted { public function __construct(string $attribute) {} }
+}
+namespace Symfony\Component\HttpFoundation {
+    class ResponseHeaderBag { public function setCookie(object $cookie): void {} }
+}
