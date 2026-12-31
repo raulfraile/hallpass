@@ -45,6 +45,15 @@ namespace Symfony\Component\EventDispatcher\Attribute {
 namespace Symfony\Component\Routing\Attribute {
     #[\Attribute] class Route { public function __construct(string|array|null $path = null, ?string $name = null, array|string $methods = []) {} }
 }
+namespace GuzzleHttp {
+    interface ClientInterface { public function request(string $method, $uri, array $options = []); }
+    class Client implements ClientInterface
+    {
+        public function request(string $method, $uri = '', array $options = []) { return null; }
+        public function get($uri, array $options = []) { return null; }
+        public function getAsync($uri, array $options = []) { return null; }
+    }
+}
 namespace Psr\Log {
     interface LoggerInterface { public function info(string $message): void; }
 }

@@ -120,6 +120,23 @@ function messages(MessageBusInterface $bus, LoggerInterface $logger): void // do
     $bus->dispatch(new Welcome());
     $logger->info('x');
 }
+function guzzle(\GuzzleHttp\Client $client): void // does: network: api.example.com, www.example.com
+{
+    $client->get('https://api.example.com/users');
+    $client->request('POST', 'https://www.example.com/users');
+}
+function guzzleWithAnyUrl(\GuzzleHttp\Client $client, string $url): void // does: network: *
+{
+    $client->get($url);
+}
+function guzzleWithBaseUri(\GuzzleHttp\Client $client): void // does: network: *
+{
+    $client->get('/users');
+}
+function guzzleInterface(\GuzzleHttp\ClientInterface $client): void // does: network
+{
+    $client->request('GET', 'https://api.example.com/users');
+}
 function builtInClasses(): void
 {
     $list = new \ArrayObject();

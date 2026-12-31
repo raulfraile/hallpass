@@ -111,6 +111,7 @@ parameters:
 
 ## What it does not see
 
+- Laravel: its routes are not entries, and the effects of its classes are not known yet.
 - Entities that Symfony loads for the arguments of a controller, such as `show(Post $post)`.
 - Listeners that run when an event is dispatched. They are entries of their own in the file.
 - Code that PHP runs by itself: `__toString()`, `__get()`, destructors, property hooks, iterators.
