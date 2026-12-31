@@ -1,4 +1,8 @@
-# Hallpass
+<p align="center">
+  <img src="doc/images/logo.svg" width="128" height="128" alt="">
+</p>
+
+<h1 align="center">Hallpass</h1>
 
 A [PHPStan](https://phpstan.org) extension that keeps track of what each part of your code may **do**: read or write a
 table, call another server, write to the disk, send an email...
