@@ -57,3 +57,20 @@ function includes(string $file): void // does: unknown: include of a computed fi
 {
     include $file;
 }
+function postgres(\PgSql\Connection $connection): void // does: database.read: users; database.write: logs
+{
+    pg_select($connection, 'users', ['id' => 1]);
+    pg_insert($connection, 'logs', ['x' => 1]);
+}
+function ftp(\FTP\Connection $connection): void // does: disk.write; network
+{
+    ftp_get($connection, '/tmp/x', 'x');
+}
+function calendar(): array // does: clock
+{
+    return [unixtojd(), easter_date()];
+}
+function fixedCalendar(): array
+{
+    return [unixtojd(0), easter_date(2020)];
+}
