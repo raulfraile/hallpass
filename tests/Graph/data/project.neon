@@ -1,0 +1,7 @@
+# What a project may add
+parameters:
+    hallpass:
+        effects:
+            'Hallpass\Examples\php\payment()': network
+        ignore:
+            - '*\Fake*'

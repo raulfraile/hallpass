@@ -1,0 +1,72 @@
+<?php
+
+namespace Hallpass\Examples\Database;
+
+use Doctrine\DBAL\Connection;
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\EntityRepository;
+
+class User {}
+
+/** @extends EntityRepository<User> */
+class UserRepository extends EntityRepository
+{
+    public function active(): array // does: database.read: Hallpass\Examples\Database\User
+    {
+        return $this->findBy(['active' => true]);
+    }
+}
+
+final class Queries
+{
+    private const SELECT = 'SELECT * FROM users u JOIN teams t ON t.id = u.team';
+
+    public function __construct(private Connection $connection, private \PDO $pdo) {}
+
+    public function read(int $id): void // does: database.read: teams, users
+    {
+        $this->connection->fetchAllAssociative(self::SELECT.' WHERE u.id = ?', [$id]);
+    }
+    public function write(): void // does: database.write: logs, users
+    {
+        $this->connection->executeStatement("DELETE FROM users WHERE name = 'x from y'");
+        $this->connection->insert('logs', []);
+    }
+    public function upsert(): void // does: database.read: old; database.write: users
+    {
+        $this->connection->executeStatement('INSERT INTO users SELECT * FROM old ON CONFLICT (id) DO UPDATE SET name = 1');
+    }
+    public function with(): void // does: database.read: orders
+    {
+        $this->connection->fetchOne('WITH recent AS (SELECT * FROM orders) SELECT * FROM recent');
+    }
+    public function table(string $table): void // does: database.read: *; database.write: *
+    {
+        $this->connection->fetchOne('SELECT 1 FROM '.$table);
+        $this->pdo->exec("TRUNCATE TABLE $table");
+    }
+    public function filtered(array $filters): void // does: database.read: users
+    {
+        $where = [] === $filters ? '' : ' WHERE '.implode(' AND ', $filters);
+        $this->connection->fetchOne('SELECT COUNT(*) FROM users'.$where);
+    }
+    public function any(string $sql): void // does: database.read: *; database.write: *
+    {
+        $this->connection->fetchOne($sql);
+        $this->connection->executeStatement($sql);
+    }
+    public function session(): void
+    {
+        $this->connection->beginTransaction();
+        $this->pdo->exec('PRAGMA foreign_keys = ON');
+        $this->connection->fetchOne('SELECT total_changes()');
+        $this->connection->fetchOne('SELECT value FROM json_each(?)');
+    }
+}
+
+function orm(EntityManagerInterface $manager): void // does: database.read: Hallpass\Examples\Database\User; database.write: *, Hallpass\Examples\Database\User
+{
+    $manager->find(User::class, 1);
+    $manager->persist(new User());
+    $manager->flush();
+}

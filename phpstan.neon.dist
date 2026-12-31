@@ -1,0 +1,20 @@
+includes:
+    - vendor/phpstan/phpstan-phpunit/extension.neon
+
+parameters:
+    level: max
+    phpVersion:
+        min: 80100
+        max: 80600
+    paths:
+        - src
+        - tests
+    excludePaths:
+        - tests/*/data/*
+        - tests/EndToEnd/app/*
+        - tests/stubs/*
+    ignoreErrors:
+        # The collector takes all the nodes, and these are the ones that it needs
+        -
+            identifier: phpstanApi.instanceofAssumption
+            path: src/Collector/CallCollector.php

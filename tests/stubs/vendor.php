@@ -1,0 +1,57 @@
+<?php
+
+// The part of Symfony, Doctrine and others that the examples use
+
+namespace Doctrine\DBAL {
+    class Connection
+    {
+        public function fetchAllAssociative(string $sql, array $params = []): array { return []; }
+        public function fetchOne(string $sql, array $params = []) { return null; }
+        public function executeStatement(string $sql, array $params = []): int { return 0; }
+        public function insert(string $table, array $data): int { return 0; }
+        public function beginTransaction(): void {}
+    }
+}
+namespace Doctrine\Persistence {
+    interface ObjectManager
+    {
+        public function find(string $className, $id);
+        public function persist(object $object): void;
+        public function flush(): void;
+    }
+}
+namespace Doctrine\ORM {
+    interface EntityManagerInterface extends \Doctrine\Persistence\ObjectManager {}
+    /** @template T of object */
+    class EntityRepository
+    {
+        public function findAll(): array { return []; }
+        public function findBy(array $criteria): array { return []; }
+    }
+}
+namespace Symfony\Contracts\HttpClient {
+    interface HttpClientInterface { public function request(string $method, string $url, array $options = []); }
+}
+namespace Symfony\Component\Messenger {
+    interface MessageBusInterface { public function dispatch(object $message); }
+}
+namespace Symfony\Component\Console\Attribute {
+    #[\Attribute] class AsCommand { public function __construct(string $name) {} }
+}
+namespace Symfony\Component\EventDispatcher\Attribute {
+    #[\Attribute] class AsEventListener { public function __construct(?string $event = null, ?string $method = null) {} }
+}
+namespace Symfony\Component\Routing\Attribute {
+    #[\Attribute] class Route { public function __construct(string|array|null $path = null, ?string $name = null, array|string $methods = []) {} }
+}
+namespace Psr\Log {
+    interface LoggerInterface { public function info(string $message): void; }
+}
+namespace Vendor {
+    class Unknown
+    {
+        public function run(): void {}
+        /** @phpstan-pure */
+        public function pure(): int { return 1; }
+    }
+}

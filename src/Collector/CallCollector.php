@@ -1,0 +1,223 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Hallpass\Collector;
+
+use Hallpass\Catalogue\Catalogue;
+use Hallpass\Catalogue\EffectDetector;
+use Hallpass\Graph\Graph;
+use PhpParser\Node;
+use PhpParser\Node\Expr;
+use PHPStan\Analyser\Scope;
+use PHPStan\Collectors\Collector;
+use PHPStan\Node\FunctionCallableNode;
+use PHPStan\Node\InClassMethodNode;
+use PHPStan\Node\InFunctionNode;
+use PHPStan\Node\MethodCallableNode;
+use PHPStan\Node\StaticMethodCallableNode;
+use PHPStan\Reflection\MethodReflection;
+use PHPStan\Reflection\ReflectionProvider;
+use PHPStan\Type\Type;
+use PHPStan\Type\TypeCombinator;
+
+/**
+ * Functions, the calls that they make, and the effects that they have by themselves.
+ *
+ * @phpstan-import-type CallRow from Graph
+ *
+ * @implements Collector<Node, non-empty-list<CallRow>>
+ */
+final class CallCollector implements Collector
+{
+    public function __construct(
+        private ReflectionProvider $reflectionProvider,
+        private Catalogue $catalogue,
+        private EffectDetector $detector,
+        private Scoped $scoped,
+    ) {}
+
+    public function getNodeType(): string
+    {
+        return Node::class;
+    }
+
+    public function processNode(Node $node, Scope $scope): ?array
+    {
+        if ($node instanceof MethodCallableNode || $node instanceof StaticMethodCallableNode || $node instanceof FunctionCallableNode) {
+            // $this->method(...) counts as a call, as it is probably made later
+            $node = $node->getOriginalNode();
+        }
+        $isStart = $node instanceof InClassMethodNode || $node instanceof InFunctionNode;
+        if (!$isStart && !$node instanceof Expr) {
+            return null;
+        }
+
+        $function = $scope->getFunction();
+        if (null === $function) {
+            return null;
+        }
+        $name = $function instanceof MethodReflection ? $function->getDeclaringClass()->getName().'::'.$function->getName() : $function->getName();
+        if (!$this->scoped->contains($name)) {
+            return null;
+        }
+        $id = strtolower($name);
+
+        if ($isStart) {
+            $display = $function instanceof MethodReflection ? $function->getDeclaringClass()->getDisplayName().'::'.$function->getName() : $name;
+
+            return [['start', $id, $node->getStartLine(), $display, null !== $node->getOriginalNode()->getStmts()]];
+        }
+
+        $rows = [];
+        foreach ($this->rows($node, $scope) as $row) {
+            $rows[] = [$row[0], $id, $node->getStartLine(), ...array_slice($row, 1)];
+        }
+
+        /** @var list<CallRow> $rows */
+        return [] === $rows ? null : $rows;
+    }
+
+    /**
+     * @return list<array{'effect', string, string}|array{'call', string, string, string, bool, string, bool}>
+     */
+    private function rows(Expr $node, Scope $scope): array
+    {
+        if ($node instanceof Expr\MethodCall || $node instanceof Expr\NullsafeMethodCall) {
+            return $this->method($node, $scope->getType($node->var), $node->name, true, $scope);
+        }
+        if ($node instanceof Expr\StaticCall) {
+            return $node->class instanceof Node\Name
+                ? $this->method($node, $scope->resolveTypeByName($node->class), $node->name, 'static' === $node->class->toLowerString(), $scope)
+                : $this->method($node, $scope->getType($node->class)->getObjectTypeOrClassStringObjectType(), $node->name, true, $scope);
+        }
+        if ($node instanceof Expr\New_) {
+            if ($node->class instanceof Node\Name) {
+                return $this->method($node, $scope->resolveTypeByName($node->class), new Node\Identifier('__construct'), 'static' === $node->class->toLowerString(), $scope);
+            }
+
+            return $node->class instanceof Node\Stmt\Class_
+                ? $this->method($node, $scope->getType($node), new Node\Identifier('__construct'), false, $scope)
+                : $this->method($node, $scope->getType($node->class)->getObjectTypeOrClassStringObjectType(), new Node\Identifier('__construct'), true, $scope);
+        }
+        if ($node instanceof Expr\FuncCall) {
+            return $this->function($node, $scope);
+        }
+        if ($node instanceof Expr\ShellExec) {
+            return [['effect', 'process', '`...`']];
+        }
+        if ($node instanceof Expr\Eval_) {
+            return [['effect', 'unknown: eval()', 'eval()']];
+        }
+        if ($node instanceof Expr\Include_ && [] === $scope->getType($node->expr)->getConstantStrings()) {
+            return [['effect', 'unknown: include of a computed file', 'include']];
+        }
+
+        return [];
+    }
+
+    /**
+     * @return list<array{'effect', string, string}|array{'call', string, string, string, bool, string, bool}>
+     */
+    private function function(Expr\FuncCall $node, Scope $scope): array
+    {
+        if (!$node->name instanceof Node\Name) {
+            // The code of a closure counts in the function that creates it
+            foreach ($scope->getType($node->name)->getObjectClassNames() as $class) {
+                if ('Closure' !== $class) {
+                    return $this->method($node, $scope->getType($node->name), new Node\Identifier('__invoke'), true, $scope);
+                }
+            }
+
+            return [];
+        }
+
+        $label = $node->name->toString().'()';
+        if (!$this->reflectionProvider->hasFunction($node->name, $scope)) {
+            return [['effect', 'unknown: '.$label, $label]];
+        }
+        $function = $this->reflectionProvider->getFunction($node->name, $scope);
+        $label = $function->getName().'()';
+        $effect = $this->catalogue->function($function);
+        if (null !== $effect) {
+            return self::effects($this->detector->detect($effect, $node, null, $scope), $label);
+        }
+        if ($function->isBuiltin()) {
+            return [['effect', 'unknown: '.$label, $label]];
+        }
+
+        return [['call', strtolower($function->getName()), '', '', false, $label, false]];
+    }
+
+    /**
+     * @param bool $dispatch whether a subclass may run in its place
+     *
+     * @return list<array{'effect', string, string}|array{'call', string, string, string, bool, string, bool}>
+     */
+    private function method(Expr\CallLike $node, Type $type, Node $name, bool $dispatch, Scope $scope): array
+    {
+        if (!$name instanceof Node\Identifier) {
+            return [['effect', 'unknown: a method whose name is computed', '->{...}()']];
+        }
+
+        $method = $name->name;
+        $type = TypeCombinator::removeNull($type);
+        $classes = $type->getObjectClassReflections();
+        if ([] === $classes) {
+            // Not an object: PHPStan already reports it
+            if ($type->isObject()->no() && '__construct' !== $method) {
+                return [];
+            }
+            $label = '__construct' === $method ? 'new of a computed class' : '->'.$method.'()';
+
+            return [['effect', 'unknown: '.('__construct' === $method ? $label : $label.' on an object of unknown type'), $label]];
+        }
+
+        $rows = [];
+        $missing = null;
+        foreach ($classes as $class) {
+            $short = $class->isAnonymous() ? 'class@anonymous' : substr((string) strrchr('\\'.$class->getName(), '\\'), 1);
+            $label = '__construct' === $method ? 'new '.$short.'()' : $short.'::'.$method.'()';
+
+            $effect = $this->catalogue->method($class, $method);
+            if (null !== $effect) {
+                $rows = [...$rows, ...self::effects($this->detector->detect($effect, $node, $type, $scope), $label)];
+                $missing = false;
+                continue;
+            }
+            if (!$class->hasMethod($method)) {
+                $missing ??= $label;
+                continue;
+            }
+            $missing = false;
+
+            $reflection = $class->getMethod($method, $scope);
+            $declaring = $reflection->getDeclaringClass();
+            $rows[] = [
+                'call',
+                strtolower($declaring->getName().'::'.$reflection->getName()),
+                strtolower($class->getName()),
+                strtolower($reflection->getName()),
+                $dispatch && !$reflection->isPrivate() && !$class->isFinalByKeyword() && !$reflection->isFinal()->yes(),
+                $label,
+                $reflection->hasSideEffects()->no() || $this->catalogue->isHarmless($declaring),
+            ];
+        }
+        // In a union or an intersection, another class may have it. Without a constructor, "new" does nothing
+        if (is_string($missing) && '__construct' !== $method) {
+            $rows[] = ['effect', 'unknown: '.$missing, $missing];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @param list<string> $effects
+     *
+     * @return list<array{'effect', string, string}>
+     */
+    private static function effects(array $effects, string $label): array
+    {
+        return array_map(static fn(string $effect): array => ['effect', $effect, $label], $effects);
+    }
+}

@@ -1,0 +1,60 @@
+includes:
+    - config/php.neon
+    - config/symfony.neon
+    - config/doctrine.neon
+
+parametersSchema:
+    hallpass: structure([
+        file: string()
+        limits: arrayOf(listOf(string()), string())
+        effects: arrayOf(string(), string())
+        harmless: listOf(string())
+        entryPoints: listOf(string())
+        ignore: listOf(string())
+    ])
+
+parameters:
+    hallpass:
+        file: %currentWorkingDirectory%/hallpass.json
+        limits: []
+        entryPoints: []
+        ignore: # their code does not count, such as the doubles of the tests
+            - 'Tests\*'
+            - '*\Tests\*'
+
+services:
+    -
+        class: Hallpass\Catalogue\Catalogue
+        arguments:
+            effects: %hallpass.effects%
+            harmless: %hallpass.harmless%
+    - Hallpass\Catalogue\EffectDetector
+    -
+        class: Hallpass\Collector\Scoped
+        arguments:
+            ignore: %hallpass.ignore%
+    -
+        class: Hallpass\Collector\CallCollector
+        tags: [phpstan.collector]
+    -
+        class: Hallpass\Collector\ClassCollector
+        arguments:
+            entryPoints: %hallpass.entryPoints%
+        tags: [phpstan.collector]
+    -
+        class: Hallpass\Permissions\PermissionsFile
+        arguments:
+            path: %hallpass.file%
+    -
+        class: Hallpass\Permissions\PermissionsCacheKey
+        tags: [phpstan.resultCacheMetaExtension]
+    -
+        class: Hallpass\Rule\PermissionsRule
+        tags: [phpstan.rules.rule]
+    -
+        class: Hallpass\Rule\LimitsRule
+        arguments:
+            limits: %hallpass.limits%
+        tags: [phpstan.rules.rule]
+    errorFormatter.hallpass:
+        class: Hallpass\Permissions\PermissionsErrorFormatter

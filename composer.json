@@ -1,0 +1,53 @@
+{
+    "name": "raulfraile/hallpass",
+    "description": "PHPStan extension that keeps track of what each part of the code may do: database, network, disk, email...",
+    "keywords": ["phpstan", "phpstan-extension", "static analysis", "effects", "side effects", "permissions", "guardrails", "ai", "symfony", "dev"],
+    "homepage": "https://github.com/raulfraile/hallpass",
+    "type": "phpstan-extension",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Raul Fraile",
+            "email": "raulfraile@gmail.com",
+            "homepage": "https://fraile.dev",
+            "role": "Developer"
+        }
+    ],
+    "require": {
+        "php": "^8.1",
+        "phpstan/phpstan": "^2.1",
+        "raulfraile/hallpass-attributes": "^0.1 || @dev"
+    },
+    "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.90",
+        "phpstan/phpstan-phpunit": "^2.0",
+        "phpunit/phpunit": "^10.5"
+    },
+    "repositories": [
+        {"type": "path", "url": "../hallpass-attributes", "options": {"symlink": false}}
+    ],
+    "autoload": {
+        "psr-4": {
+            "Hallpass\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Hallpass\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "analyse": "phpstan analyse",
+        "cs": "php-cs-fixer check --diff",
+        "cs-fix": "php-cs-fixer fix"
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "extra": {
+        "phpstan": {
+            "includes": ["extension.neon"]
+        }
+    }
+}
