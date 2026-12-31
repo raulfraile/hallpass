@@ -61,7 +61,20 @@ namespace Vendor {
     class Unknown
     {
         public function run(): void {}
+        /** @hallpass-does network, log */
+        public function declared(): void {}
+        /** @hallpass-does */
+        public function declaredNothing(): void {}
+        /** @hallpass-does netwrk */
+        public function mistake(): void {}
         /** @phpstan-pure */
         public function pure(): int { return 1; }
     }
+    interface Contract
+    {
+        /** @hallpass-does email */
+        public function send(): void;
+    }
+    /** @hallpass-does random */
+    function declared(): void {}
 }

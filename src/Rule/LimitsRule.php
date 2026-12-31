@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Hallpass\Rule;
 
-use Hallpass\Attribute\Effect;
+use Hallpass\Effect;
 use Hallpass\Graph\Graph;
 use Hallpass\Pattern;
 use InvalidArgumentException;
@@ -15,7 +15,7 @@ use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 
 /**
- * Compares what each function does with the limits of the configuration and of #[Only].
+ * Compares what each function does with the limits of the configuration and of @hallpass-only.
  *
  * @implements Rule<CollectedDataNode>
  */

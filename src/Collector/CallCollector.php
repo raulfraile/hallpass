@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hallpass\Collector;
 
+use Hallpass\Annotation\Annotations;
 use Hallpass\Catalogue\Catalogue;
 use Hallpass\Catalogue\EffectDetector;
 use Hallpass\Graph\Graph;
@@ -66,7 +67,15 @@ final class CallCollector implements Collector
         if ($isStart) {
             $display = $function instanceof MethodReflection ? $function->getDeclaringClass()->getDisplayName().'::'.$function->getName() : $name;
 
-            return [['start', $id, $node->getStartLine(), $display, null !== $node->getOriginalNode()->getStmts()]];
+            $annotations = new Annotations($node->getOriginalNode()->getDocComment()?->getText());
+            $only = $annotations->only;
+            if ($scope->isInTrait()) {
+                $comment = $scope->getTraitReflection()->getNativeReflection()->getDocComment();
+                $only = [...$only, ...(new Annotations(false === $comment ? null : $comment))->only];
+            }
+
+            // An empty @hallpass-does would hide what this function does: AnnotationsRule reports it
+            return [['start', $id, $node->getStartLine(), $display, null !== $node->getOriginalNode()->getStmts(), $only, $annotations->does ?? []]];
         }
 
         $rows = [];
@@ -79,7 +88,7 @@ final class CallCollector implements Collector
     }
 
     /**
-     * @return list<array{'effect', string, string}|array{'call', string, string, string, bool, string, bool}>
+     * @return list<array{'effect', string, string}|array{'call', string, string, string, bool, string, list<string>|null, bool}>
      */
     private function rows(Expr $node, Scope $scope): array
     {
@@ -117,7 +126,7 @@ final class CallCollector implements Collector
     }
 
     /**
-     * @return list<array{'effect', string, string}|array{'call', string, string, string, bool, string, bool}>
+     * @return list<array{'effect', string, string}|array{'call', string, string, string, bool, string, list<string>|null, bool}>
      */
     private function function(Expr\FuncCall $node, Scope $scope): array
     {
@@ -146,13 +155,13 @@ final class CallCollector implements Collector
             return [['effect', 'unknown: '.$label, $label]];
         }
 
-        return [['call', strtolower($function->getName()), '', '', false, $label, false]];
+        return [['call', strtolower($function->getName()), '', '', false, $label, (new Annotations($function->getDocComment()))->does, false]];
     }
 
     /**
      * @param bool $dispatch whether a subclass may run in its place
      *
-     * @return list<array{'effect', string, string}|array{'call', string, string, string, bool, string, bool}>
+     * @return list<array{'effect', string, string}|array{'call', string, string, string, bool, string, list<string>|null, bool}>
      */
     private function method(Expr\CallLike $node, Type $type, Node $name, bool $dispatch, Scope $scope): array
     {
@@ -200,6 +209,7 @@ final class CallCollector implements Collector
                 strtolower($reflection->getName()),
                 $dispatch && !$reflection->isPrivate() && !$class->isFinalByKeyword() && !$reflection->isFinal()->yes(),
                 $label,
+                (new Annotations($reflection->getDocComment()))->does,
                 $reflection->hasSideEffects()->no() || $this->catalogue->isHarmless($declaring),
             ];
         }

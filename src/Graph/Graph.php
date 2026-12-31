@@ -11,11 +11,11 @@ use PHPStan\Node\CollectedDataNode;
 /**
  * What each function does, also through the functions that it calls.
  *
- * @phpstan-type StartRow array{'start', string, int, string, bool}
+ * @phpstan-type StartRow array{'start', string, int, string, bool, list<list<string>>, list<string>}
  * @phpstan-type EffectRow array{'effect', string, int, string, string}
- * @phpstan-type TargetRow array{'call', string, int, string, string, string, bool, string, bool}
+ * @phpstan-type TargetRow array{'call', string, int, string, string, string, bool, string, list<string>|null, bool}
  * @phpstan-type CallRow StartRow|EffectRow|TargetRow
- * @phpstan-type ClassRow array{string, list<string>, list<string>, list<string>, list<array{string, string, int}>, array<string, list<string>>}
+ * @phpstan-type ClassRow array{string, list<string>, list<string>, list<string>, list<array{string, string, int}>, list<list<string>>}
  * @phpstan-type Step array{string, string, int, string}
  *
  * A step is a call: its label, file, line, and the function that it runs, or empty if it is the effect itself.
@@ -30,8 +30,10 @@ final class Graph
     private array $descendants = [];
     /** @var array<string, array{string, int, list<string>}> file, line and functions of each entry point */
     private array $entries = [];
-    /** @var array<string, list<list<string>>> effects allowed by the attributes, by class or function */
+    /** @var array<string, list<list<string>>> effects allowed by the annotations, by class or function */
     private array $limits = [];
+    /** @var array<string, non-empty-list<string>> effects declared by the annotation of each function */
+    private array $declared = [];
     /** @var array<string, array<string, non-empty-list<Step>>> effects of each function, and the shortest path to them */
     private array $effects = [];
     /** @var array<string, array<string, Step>> functions that call each one */
@@ -51,22 +53,24 @@ final class Graph
                 $graph->addClass($file, $row);
             }
         }
-        $targets = [];
+        $rest = [];
         foreach ($calls as $file => $groups) {
             foreach ($groups as $rows) {
                 foreach ($rows as $row) {
                     if ('start' === $row[0]) {
-                        $graph->functions[$row[1]] ??= [$file, $row[2], $row[3], $row[4]];
-                    } elseif ('effect' === $row[0]) {
-                        $graph->effects[$row[1]][$row[3]] ??= [[$row[4], $file, $row[2], '']];
+                        $graph->addFunction($file, $row);
                     } else {
-                        $targets[] = [$file, $row];
+                        $rest[] = [$file, $row];
                     }
                 }
             }
         }
-        foreach ($targets as [$file, $row]) {
-            $graph->addCall($file, $row);
+        foreach ($rest as [$file, $row]) {
+            if ('effect' === $row[0]) {
+                $graph->addEffect($row[1], $row[3], $row[4], $file, $row[2]);
+            } else {
+                $graph->addCall($file, $row);
+            }
         }
         $graph->propagate();
 
@@ -113,7 +117,7 @@ final class Graph
     }
 
     /**
-     * Effects allowed by the attributes of a function and of its class.
+     * Effects allowed by the annotations of a function and of its class.
      *
      * @return list<list<string>>
      */
@@ -137,9 +141,35 @@ final class Graph
             $this->entries[$name] ??= [$file, $line, [$class.'::__construct']];
             $this->entries[$name][2][] = $class.'::'.$method;
         }
-        foreach ($limits as $method => $effects) {
-            $this->limits[$class.'::'.$method][] = $effects;
+        $this->limits[$class.'::'] = $limits;
+    }
+
+    /**
+     * @param StartRow $row
+     */
+    private function addFunction(string $file, array $row): void
+    {
+        [, $function, $line, $name, $hasCode, $limits, $declared] = $row;
+        if (isset($this->functions[$function])) {
+            return;
         }
+        $this->functions[$function] = [$file, $line, $name, $hasCode];
+        $this->limits[$function] = $limits;
+        if ([] !== $declared) {
+            $this->declared[$function] = $declared;
+            foreach ($declared as $effect) {
+                $this->addEffect($function, $effect, '@hallpass-does', $file, $line);
+            }
+        }
+    }
+
+    private function addEffect(string $function, string $effect, string $label, string $file, int $line): void
+    {
+        // The annotation says what the calls that cannot be followed do, but it does not hide the others
+        if (isset($this->declared[$function]) && str_starts_with($effect, 'unknown')) {
+            return;
+        }
+        $this->effects[$function][$effect] ??= [[$label, $file, $line, '']];
     }
 
     /**
@@ -147,10 +177,10 @@ final class Graph
      */
     private function addCall(string $file, array $row): void
     {
-        [, $caller, $line, $function, $class, $method, $dispatch, $label, $isHarmless] = $row;
+        [, $caller, $line, $function, $class, $method, $dispatch, $label, $declared, $isHarmless] = $row;
 
         $targets = [];
-        if (isset($this->functions[$function]) && $this->functions[$function][3]) {
+        if (isset($this->functions[$function]) && ($this->functions[$function][3] || isset($this->declared[$function]))) {
             $targets[$function] = true;
         }
         if ($dispatch) {
@@ -164,12 +194,13 @@ final class Graph
             }
         }
 
-        if ([] === $targets) {
-            if (!$isHarmless) {
-                $this->effects[$caller]['unknown: '.$label] ??= [[$label, $file, $line, '']];
-            }
-
-            return;
+        // The annotation of a library is all that is known about it. In the analysed code, it is one more target
+        $declared = isset($this->functions[$function]) ? null : $declared;
+        if ([] === $targets && null === $declared && !$isHarmless) {
+            $this->addEffect($caller, 'unknown: '.$label, $label, $file, $line);
+        }
+        foreach ($declared ?? [] as $effect) {
+            $this->addEffect($caller, $effect, $label, $file, $line);
         }
         foreach (array_keys($targets) as $target) {
             $this->callers[$target][$caller] ??= [$label, $file, $line, $target];

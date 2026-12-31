@@ -52,6 +52,9 @@ services:
         class: Hallpass\Rule\PermissionsRule
         tags: [phpstan.rules.rule]
     -
+        class: Hallpass\Rule\AnnotationsRule
+        tags: [phpstan.rules.rule]
+    -
         class: Hallpass\Rule\LimitsRule
         arguments:
             limits: %hallpass.limits%

@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace Hallpass\Collector;
 
-use Hallpass\Attribute\Effect;
-use Hallpass\Attribute\Only;
+use Hallpass\Annotation\Annotations;
 use Hallpass\Graph\Graph;
 use Hallpass\Pattern;
 use PhpParser\Node;
@@ -69,25 +68,13 @@ final class ClassCollector implements Collector
                 $methods[] = strtolower($method->getName());
             }
         }
-        $limits = [];
-        $only = self::only(self::attributes($node->getOriginalNode()->attrGroups), $scope);
-        if (null !== $only) {
-            $limits[''] = $only;
-        }
-        foreach ($node->getOriginalNode()->getMethods() as $method) {
-            $only = self::only(self::attributes($method->attrGroups), $scope);
-            if (null !== $only) {
-                $limits[$method->name->toLowerString()] = $only;
-            }
-        }
-
         return [
             strtolower($class->getName()),
             array_map(static fn(ClassReflection $parent): string => strtolower($parent->getName()), $class->getParents()),
             $ancestors,
             $methods,
             $class->isInterface() || $class->isAbstract() ? [] : $this->entries($node, $class, $methods, $scope),
-            $limits,
+            (new Annotations($node->getOriginalNode()->getDocComment()?->getText()))->only,
         ];
     }
 
@@ -167,35 +154,6 @@ final class ClassCollector implements Collector
         if (1 === preg_match($this->entryPoints, $name.'()')) {
             $add('method  '.$name, $method->name->name);
         }
-    }
-
-    /**
-     * Names of the effects of #[Only], or null if there is none.
-     *
-     * @param array<string, non-empty-list<Node\Attribute>> $attributes
-     *
-     * @return list<string>|null
-     */
-    private static function only(array $attributes, Scope $scope): ?array
-    {
-        $only = $attributes[strtolower(Only::class)][0] ?? null;
-        if (null === $only) {
-            return null;
-        }
-
-        $effects = [];
-        foreach ($only->args as $argument) {
-            foreach ($scope->getType($argument->value)->getEnumCases() as $case) {
-                if (Effect::class === $case->getClassName()) {
-                    $effect = constant(Effect::class.'::'.$case->getEnumCaseName());
-                    if ($effect instanceof Effect) {
-                        $effects[] = $effect->value;
-                    }
-                }
-            }
-        }
-
-        return $effects;
     }
 
     /**

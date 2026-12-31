@@ -63,16 +63,19 @@ parameters:
             'App\Reporting\*': [database.read, clock]
 ```
 
-Or in the code:
+Or in the code, in a class, trait, method or function:
 
 ```php
-#[Only(Effect::DatabaseRead, Effect::Clock)]
+/** @hallpass-only database.read, clock */
 final class MonthlyReport
 ```
 
-If a function has several limits, all of them must allow the effect, so an attribute cannot loosen a limit of the
-configuration. PHP does not load the class of an attribute unless something asks for it, so Hallpass can stay in
-`require-dev`.
+Without effects, `@hallpass-only` means nothing at all. If a function has several limits, all of them must allow the
+effect, so an annotation cannot loosen a limit of the configuration.
+
+A limit counts what really happens in the end. If a service of the domain calls the interface of a repository, and its
+implementation uses the database, the service reads the database, and `'App\Domain\*': []` is an error. An annotation in
+an interface does not limit the classes that implement it.
 
 ## Effects
 
@@ -95,6 +98,24 @@ parameters:
         harmless:
             - 'Vendor\Text\*'
 ```
+
+Or in the code, in a method or function:
+
+```php
+/** @hallpass-does network */
+public function charge(string $driver): void
+{
+    $this->drivers->$driver();
+}
+```
+
+It replaces the `unknown` of the calls that the function makes by itself. What Hallpass can see is still there, and so is
+the `unknown` of other functions. It needs at least one effect, so it cannot be used to hide something.
+
+A library can also use `@hallpass-does` to tell its users what it does, without installing anything. As its code is not
+analysed, Hallpass believes it, and without effects it means that the function does nothing.
+
+Mistakes in the annotations are errors, so a typo does not remove a limit.
 
 More options:
 

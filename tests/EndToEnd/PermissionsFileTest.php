@@ -109,7 +109,7 @@ final class PermissionsFileTest extends TestCase
     {
         $this->update();
         $this->replace('phpstan.neon', "    hallpass:\n", "    hallpass:\n        limits:\n            'App\\*Service': []\n            'App\\Invoice*': [database.read]\n");
-        $this->replace('src/App.php', "    #[AsEventListener]\n", "    #[AsEventListener]\n    #[\\Hallpass\\Attribute\\Only(\\Hallpass\\Attribute\\Effect::Random)]\n");
+        $this->replace('src/App.php', "    #[AsEventListener]\n", "    /** @hallpass-only random */\n    #[AsEventListener]\n");
         [, $errors] = $this->analyse();
 
         self::assertSame([
