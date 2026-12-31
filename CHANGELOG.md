@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: functions of the project with the name of a helper of Laravel, such as `cache()`, were taken for it in projects
+  without Laravel
+
 ## 0.2.0 - 2026-12-31
 
 - Laravel: routes, commands, jobs, listeners and middleware are entries, and the effects of its classes are known

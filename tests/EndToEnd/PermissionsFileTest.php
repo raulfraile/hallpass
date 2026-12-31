@@ -126,9 +126,10 @@ final class PermissionsFileTest extends TestCase
             $run = static fn(): int => random_int(1, 2);
             echo $run();
             load();
+            cache();
             PHP);
         file_put_contents($this->directory.'/public/other.php', '<?php require $_GET["x"];');
-        file_put_contents($this->directory.'/src/boot.php', '<?php getenv("X"); function load(): void { unlink("/tmp/x"); }');
+        file_put_contents($this->directory.'/src/boot.php', '<?php getenv("X"); function load(): void { unlink("/tmp/x"); } function cache(): void {}');
         $this->replace('phpstan.neon', 'paths: [src]', 'paths: [src, public]');
         $this->update();
         self::assertStringNotContainsString('page', $this->permissions());

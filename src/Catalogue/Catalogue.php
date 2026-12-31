@@ -8,6 +8,7 @@ use Hallpass\Pattern;
 use InvalidArgumentException;
 use PHPStan\Reflection\ClassReflection;
 use PHPStan\Reflection\FunctionReflection;
+use PHPStan\Reflection\ReflectionProvider;
 
 /**
  * Effects of the code that is not analysed, from the configuration.
@@ -33,7 +34,7 @@ final class Catalogue
      * @param array<string, string> $effects
      * @param list<string>          $harmless
      */
-    public function __construct(array $effects, array $harmless)
+    public function __construct(private ReflectionProvider $reflectionProvider, array $effects, array $harmless)
     {
         foreach ($effects as $name => $effect) {
             if (!str_ends_with($name, '()')) {
@@ -58,6 +59,10 @@ final class Catalogue
         $name = strtolower($function->getName());
         if (isset($this->functions[$name])) {
             return $this->functions[$name];
+        }
+        // The helpers of Laravel have common names, such as cache(), that other projects use for their own functions
+        if (isset($this->functions['laravel:'.$name]) && $this->reflectionProvider->hasClass('Illuminate\Support\Facades\Facade')) {
+            return $this->functions['laravel:'.$name];
         }
 
         return $function->hasSideEffects()->no() || 1 === preg_match($this->harmless, $name.'()') ? 'none' : null;
