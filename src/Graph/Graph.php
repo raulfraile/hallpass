@@ -13,12 +13,18 @@ use PHPStan\Node\CollectedDataNode;
  *
  * @phpstan-type StartRow array{'start', string, int, string, bool, list<list<string>>, list<string>, string|null}
  * @phpstan-type EffectRow array{'effect', string, int, string, string}
- * @phpstan-type TargetRow array{'call', string, int, string, string, string, bool, string, list<string>|null, bool}
- * @phpstan-type CallRow StartRow|EffectRow|TargetRow
- * @phpstan-type ClassRow array{string, list<string>, list<string>, list<string>, list<array{string, string, int}>, list<list<string>>}
+ * @phpstan-type Message array{int|null, list<string>}
+ * @phpstan-type DispatchRow array{'dispatch', string, int, string, Message}
+ * @phpstan-type NewRow array{'new', string, int, string}
+ * @phpstan-type TargetRow array{'call', string, int, string, string, string, bool, string, list<string>|null, bool, array<int, Message>}
+ * @phpstan-type CallRow StartRow|EffectRow|DispatchRow|NewRow|TargetRow
+ * @phpstan-type Handler array{string, string, bool}
+ * @phpstan-type ClassRow array{string, list<string>, list<string>, list<string>, list<array{string, string, int}>, list<list<string>>, list<Handler>}
  * @phpstan-type Step array{string, string, int, string}
  *
  * A step is a call: its label, file, line, and the function that it runs, or empty if it is the effect itself.
+ * A message is an object that a call receives: the parameter of the caller that it comes from, and its classes.
+ * A handler is a method that receives messages: their class, the method, and whether it also receives their subclasses.
  */
 final class Graph
 {
@@ -38,6 +44,16 @@ final class Graph
     private array $effects = [];
     /** @var array<string, array<string, Step>> functions that call each one */
     private array $callers = [];
+    /** @var array<string, list<string>> classes and interfaces of each class */
+    private array $ancestors = [];
+    /** @var array<string, array<string, true>> classes of the objects that each function creates */
+    private array $created = [];
+    private MessageBuses $buses;
+
+    private function __construct()
+    {
+        $this->buses = new MessageBuses();
+    }
 
     public static function fromCollectedData(CollectedDataNode $node): self
     {
@@ -68,11 +84,20 @@ final class Graph
         foreach ($rest as [$file, $row]) {
             if ('effect' === $row[0]) {
                 $graph->addEffect($row[1], $row[3], $row[4], $file, $row[2]);
+            } elseif ('new' === $row[0]) {
+                $graph->created[$row[1]][$row[3]] = true;
+            } elseif ('dispatch' === $row[0]) {
+                $graph->buses->addDispatch($file, $row);
             } else {
                 $graph->addCall($file, $row);
             }
         }
+        $graph->addMessages();
         $graph->propagate();
+        // What a bus sends is not known inside it, but its callers know it
+        foreach ($graph->buses->unknownMessages() as [$function, $message, $label, $file, $line]) {
+            $graph->effects[$function]['message: '.$message] ??= [[$label, $file, $line, '']];
+        }
 
         return $graph;
     }
@@ -131,7 +156,9 @@ final class Graph
      */
     private function addClass(string $file, array $row): void
     {
-        [$class, $parents, $ancestors, $methods, $entries, $limits] = $row;
+        [$class, $parents, $ancestors, $methods, $entries, $limits, $handlers] = $row;
+        $this->ancestors[$class] = $ancestors;
+        $this->buses->addHandlers($class, $handlers);
         $this->classes[$class] = [$parents, array_flip($methods)];
         foreach ($ancestors as $ancestor) {
             $this->descendants[$ancestor][] = $class;
@@ -180,7 +207,7 @@ final class Graph
      */
     private function addCall(string $file, array $row): void
     {
-        [, $caller, $line, $function, $class, $method, $dispatch, $label, $declared, $isHarmless] = $row;
+        [, $caller, $line, $function, $class, $method, $dispatch, $label, $declared, $isHarmless, $messages] = $row;
 
         $targets = [];
         if (isset($this->functions[$function]) && ($this->functions[$function][3] || isset($this->declared[$function]))) {
@@ -208,6 +235,90 @@ final class Graph
         foreach (array_keys($targets) as $target) {
             $this->callers[$target][$caller] ??= [$label, $file, $line, $target];
         }
+        $this->buses->addCall($caller, array_keys($targets), $messages, $label, $file, $line);
+    }
+
+    /**
+     * Joins the calls to message buses with the handlers of their messages.
+     */
+    private function addMessages(): void
+    {
+        $general = [];
+        foreach ($this->buses->messages($this->ancestors) as $sent) {
+            if ($this->buses->isGeneral($sent[1], $this->ancestors)) {
+                $general[] = $sent;
+            } else {
+                $this->addMessage(...$sent);
+            }
+        }
+        if ([] === $general) {
+            return;
+        }
+
+        // $bus->publish(...$order->pullEvents()): it only says "an event". These are the ones that the caller, or what it
+        // calls, has created. Their handlers may create more, so repeat it until there is nothing new.
+        $found = [];
+        do {
+            $isNew = false;
+            $calls = [];
+            foreach ($this->callers as $target => $callers) {
+                foreach ($callers as $caller => $unused) {
+                    $calls[$caller][] = $target;
+                }
+            }
+            foreach ($general as $index => [$caller, $message, , $label, $file, $line]) {
+                foreach ($this->createdBy($caller, $calls) as $class) {
+                    if (!isset($found[$index][$class]) && in_array(strtolower($message), [strtolower($class), ...$this->ancestors[strtolower($class)] ?? []], true)) {
+                        $found[$index][$class] = $isNew = true;
+                        $this->addMessage($caller, $class, $this->buses->handlersOf(strtolower($class), $this->ancestors), $label, $file, $line);
+                    }
+                }
+            }
+        } while ($isNew);
+        foreach ($general as $index => $sent) {
+            if (!isset($found[$index])) {
+                $this->addMessage(...$sent);
+            }
+        }
+    }
+
+    /**
+     * @param list<string> $handlers
+     */
+    private function addMessage(string $caller, string $message, array $handlers, string $label, string $file, int $line): void
+    {
+        $this->addEffect($caller, 'message: '.$message, $label, $file, $line);
+        foreach ($handlers as $handler) {
+            if (isset($this->functions[$handler]) && $handler !== $caller) {
+                $this->callers[$handler][$caller] ??= [$label, $file, $line, $handler];
+            }
+        }
+    }
+
+    /**
+     * Classes of the objects that a function creates, also through its calls.
+     *
+     * @param array<string, list<string>> $calls
+     *
+     * @return list<string>
+     */
+    private function createdBy(string $function, array $calls): array
+    {
+        $classes = [];
+        $seen = [$function => true];
+        $pending = [$function];
+        while ([] !== $pending) {
+            $current = array_pop($pending);
+            $classes += $this->created[$current] ?? [];
+            foreach ($calls[$current] ?? [] as $target) {
+                if (!isset($seen[$target])) {
+                    $seen[$target] = true;
+                    $pending[] = $target;
+                }
+            }
+        }
+
+        return array_keys($classes);
     }
 
     /**

@@ -35,6 +35,17 @@ namespace Symfony\Contracts\HttpClient {
 }
 namespace Symfony\Component\Messenger {
     interface MessageBusInterface { public function dispatch(object $message); }
+    final class Envelope
+    {
+        public function __construct(object $message, array $stamps = []) {}
+        public static function wrap(object $message, array $stamps = []): self { return new self($message); }
+    }
+}
+namespace Symfony\Component\Messenger\Attribute {
+    #[\Attribute(\Attribute::TARGET_ALL | \Attribute::IS_REPEATABLE)] class AsMessageHandler { public function __construct(?string $bus = null, ?string $fromTransport = null, ?string $handles = null, ?string $method = null) {} }
+}
+namespace Symfony\Component\EventDispatcher {
+    interface EventSubscriberInterface { public static function getSubscribedEvents(); }
 }
 namespace Symfony\Component\Console\Attribute {
     #[\Attribute] class AsCommand { public function __construct(string $name) {} }

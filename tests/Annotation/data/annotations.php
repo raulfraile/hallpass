@@ -22,10 +22,10 @@ final class Valid
     public int $property = 1;
 }
 
-/** @hallpass-onyl clock */ // error: @hallpass-onyl does not exist. Use @hallpass-only or @hallpass-does.
+/** @hallpass-onyl clock */ // error: @hallpass-onyl does not exist. Use @hallpass-only, @hallpass-does or @hallpass-dispatches.
 function wrongName(): void {}
 
-/** @hallpass only clock */ // error: @hallpass does not exist. Use @hallpass-only or @hallpass-does.
+/** @hallpass only clock */ // error: @hallpass does not exist. Use @hallpass-only, @hallpass-does or @hallpass-dispatches.
 function withoutHyphen(): void {}
 
 /** @hallpass-only databse.read */ // error: "databse.read" is not an effect.

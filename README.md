@@ -122,6 +122,36 @@ analysed, Hallpass believes it, and without effects it means that the function d
 
 Mistakes in the annotations are errors, so a typo does not remove a limit.
 
+## Message buses
+
+A controller that only sends `new CreateOrder()` to a bus also does what its handler does. Hallpass follows it:
+
+```
+"POST /orders  App\\Controller\\OrderController::create": [
+    "database.write: orders",
+    "message: App\\Order\\CreateOrder"
+]
+```
+
+- **Buses:** Symfony Messenger, PSR-14 events, Tactician and Laravel. Your own buses need no configuration, whatever their
+  names are: a method that gives its parameter to a bus is a bus too.
+- **Handlers:** methods with `#[AsMessageHandler]` or `#[AsEventListener]`, event subscribers, the jobs and listeners of
+  Laravel, and any `__invoke()` or `handle()` whose only required parameter has the class of the message.
+- **Recorded events:** in `$bus->publish(...$order->pullEvents())`, the events are the ones created by the code that the
+  function calls.
+
+If a bus finds the handler in a container by its name, declare it, or write `@hallpass-dispatches` in its method:
+
+```neon
+parameters:
+    hallpass:
+        buses:
+            - 'App\Shared\QueryBus::query()'
+```
+
+Hallpass does not know if a message is handled now or later in a queue, as that is not in the code. It says what happens
+in the end.
+
 More options:
 
 ```neon
@@ -169,7 +199,8 @@ parameters:
   `with('posts')`, validation rules that query the database, Blade, and the closures of `Schedule::call()`. The prefix that
   a route file gets in `bootstrap/app.php` is not in the names of its routes.
 - Entities that Symfony loads for the arguments of a controller, such as `show(Post $post)`.
-- Listeners that run when an event is dispatched. They are entries of their own in the file.
+- Handlers and listeners that are only connected in YAML, if their method is not `__invoke()` or `handle()`, and the
+  middleware of a bus.
 - Code that PHP runs by itself: `__toString()`, `__get()`, destructors, property hooks, iterators.
 - The constructors of the services that a container creates.
 - Functions called by their name in a text, such as `call_user_func('unlink')`.

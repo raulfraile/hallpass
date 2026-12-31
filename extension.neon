@@ -10,6 +10,7 @@ parametersSchema:
         limits: arrayOf(listOf(string()), string())
         effects: arrayOf(string(), string())
         harmless: listOf(string())
+        buses: listOf(string())
         entryPoints: listOf(string())
         pages: listOf(string())
         ignore: listOf(string())
@@ -19,6 +20,7 @@ parameters:
     hallpass:
         file: %currentWorkingDirectory%/hallpass.json
         limits: []
+        buses: []
         entryPoints: []
         pages: []
         ignore: # their code does not count, such as the doubles of the tests
@@ -31,6 +33,7 @@ services:
         arguments:
             effects: %hallpass.effects%
             harmless: %hallpass.harmless%
+            buses: %hallpass.buses%
     - Hallpass\Catalogue\EffectDetector
     - Hallpass\Laravel\Models
     - Hallpass\Laravel\Routes

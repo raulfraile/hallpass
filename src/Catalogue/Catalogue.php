@@ -33,9 +33,16 @@ final class Catalogue
     /**
      * @param array<string, string> $effects
      * @param list<string>          $harmless
+     * @param list<string>          $buses    methods that send their first argument to its handler
      */
-    public function __construct(private ReflectionProvider $reflectionProvider, array $effects, array $harmless)
+    public function __construct(private ReflectionProvider $reflectionProvider, array $effects, array $harmless, array $buses = [])
     {
+        foreach ($buses as $name) {
+            if (!str_ends_with($name, '()') || !str_contains($name, '::')) {
+                throw new InvalidArgumentException(sprintf('"%s" is not valid in hallpass.buses: write "Class::method()".', $name));
+            }
+            $effects[$name] = 'object(0):message';
+        }
         foreach ($effects as $name => $effect) {
             if (!str_ends_with($name, '()')) {
                 throw new InvalidArgumentException(sprintf('"%s" is not valid in hallpass.effects: write "function()", "Class::method()" or "Class::*()".', $name));

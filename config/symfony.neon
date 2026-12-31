@@ -49,6 +49,7 @@ parameters:
             'Psr\Clock\ClockInterface::*()': clock
             'Symfony\Contracts\EventDispatcher\EventDispatcherInterface::dispatch()': 'object(0):message'
             'Psr\EventDispatcher\EventDispatcherInterface::dispatch()': 'object(0):message'
+            'League\Tactician\CommandBus::handle()': 'object(0):message'
             'Symfony\Component\Uid\UuidV7::__construct()': 'clock+random'
             'Symfony\Component\Uid\UuidV7::generate()': 'clock+random'
             'Symfony\Component\Uid\UuidV7::*()': none

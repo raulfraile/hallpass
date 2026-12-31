@@ -3,5 +3,7 @@ parameters:
     hallpass:
         effects:
             'Hallpass\Examples\php\payment()': network
+        buses:
+            - 'Hallpass\Examples\Buses\DeclaredBus::send()'
         ignore:
             - '*\Fake*'

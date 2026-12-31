@@ -37,6 +37,9 @@ final class AnnotationsRule implements Rule
         if ([] !== $annotations->only && !$isFunction && !$node instanceof Stmt\ClassLike) {
             $messages[] = '@hallpass-only does nothing here: write it in a class, a method or a function.';
         }
+        if ($annotations->dispatches && !$isFunction) {
+            $messages[] = '@hallpass-dispatches does nothing here: write it in a method or a function.';
+        }
         if (null !== $annotations->does && !$isFunction) {
             $messages[] = '@hallpass-does does nothing here: write it in a method or a function.';
         } elseif ([] === $annotations->does) {

@@ -15,6 +15,8 @@ final class Annotations
     public array $only = [];
     /** @var list<string>|null declared effects */
     public ?array $does = null;
+    /** It sends its first argument to its handler */
+    public bool $dispatches = false;
     /** @var list<string> */
     public array $errors = [];
 
@@ -38,8 +40,10 @@ final class Annotations
                 if ([] !== $effects || '' === trim($text)) {
                     $this->does = array_values(array_unique([...$this->does ?? [], ...$effects]));
                 }
+            } elseif ('@hallpass-dispatches' === $name) {
+                $this->dispatches = true;
             } else {
-                $this->errors[] = sprintf('%s does not exist. Use @hallpass-only or @hallpass-does.', $name);
+                $this->errors[] = sprintf('%s does not exist. Use @hallpass-only, @hallpass-does or @hallpass-dispatches.', $name);
             }
         }
     }

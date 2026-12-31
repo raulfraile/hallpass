@@ -30,6 +30,9 @@ use PHPStan\Type\TypeCombinator;
  * Functions, the calls that they make, and the effects that they have by themselves.
  *
  * @phpstan-import-type CallRow from Graph
+ * @phpstan-import-type Message from Graph
+ *
+ * @phpstan-type BodyRow array{'effect', string, string}|array{'dispatch', string, Message}|array{'new', string}|array{'call', string, string, string, bool, string, list<string>|null, bool, array<int, Message>}
  *
  * @implements Collector<Node, non-empty-list<CallRow>>
  */
@@ -77,7 +80,7 @@ final class CallCollector implements Collector
             return $node instanceof Expr && !$scope->isInClass() ? $this->withCaller(self::fileId($scope->getFile()), $node, $scope) : null;
         }
         $name = $function instanceof MethodReflection ? $function->getDeclaringClass()->getName().'::'.$function->getName() : $function->getName();
-        if (!$this->scoped->contains($name)) {
+        if (!$this->scoped->contains($name, $scope)) {
             return null;
         }
         $id = strtolower($name);
@@ -121,7 +124,7 @@ final class CallCollector implements Collector
     }
 
     /**
-     * @return list<array{'effect', string, string}|array{'call', string, string, string, bool, string, list<string>|null, bool}>
+     * @return list<BodyRow>
      */
     private function rows(Expr $node, Scope $scope): array
     {
@@ -135,7 +138,10 @@ final class CallCollector implements Collector
         }
         if ($node instanceof Expr\New_) {
             if ($node->class instanceof Node\Name) {
-                return $this->method($node, $scope->resolveTypeByName($node->class), new Node\Identifier('__construct'), 'static' === $node->class->toLowerString(), $scope);
+                $rows = $this->method($node, $scope->resolveTypeByName($node->class), new Node\Identifier('__construct'), 'static' === $node->class->toLowerString(), $scope);
+                $class = $scope->resolveName($node->class);
+
+                return $this->reflectionProvider->hasClass($class) && !$this->reflectionProvider->getClass($class)->isBuiltin() ? [...$rows, ['new', $class]] : $rows;
             }
 
             return $node->class instanceof Node\Stmt\Class_
@@ -164,7 +170,7 @@ final class CallCollector implements Collector
     /**
      * $user->posts runs the method posts() of the model.
      *
-     * @return list<array{'effect', string, string}|array{'call', string, string, string, bool, string, list<string>|null, bool}>
+     * @return list<BodyRow>
      */
     private function relation(Expr\PropertyFetch|Expr\NullsafePropertyFetch $node, Scope $scope): array
     {
@@ -182,7 +188,7 @@ final class CallCollector implements Collector
     }
 
     /**
-     * @return array{'call', string, string, string, bool, string, list<string>|null, bool}
+     * @return array{'call', string, string, string, bool, string, list<string>|null, bool, array<int, Message>}
      */
     private static function ownMethod(ClassReflection $class, string $method): array
     {
@@ -191,12 +197,12 @@ final class CallCollector implements Collector
 
         return [
             'call', strtolower($reflection->getDeclaringClass()->getName().'::'.$reflection->getName()), strtolower($class->getName()), strtolower($reflection->getName()),
-            false, $short.'::'.$reflection->getName().'()', (new Annotations($reflection->getDocComment()))->does, false,
+            false, $short.'::'.$reflection->getName().'()', (new Annotations($reflection->getDocComment()))->does, false, [],
         ];
     }
 
     /**
-     * @return list<array{'effect', string, string}|array{'call', string, string, string, bool, string, list<string>|null, bool}>
+     * @return list<BodyRow>
      */
     private function include(Expr\Include_ $node, Scope $scope): array
     {
@@ -215,7 +221,7 @@ final class CallCollector implements Collector
         foreach ($paths as $path) {
             $file = 1 === preg_match('~^([\\\\/]|\w:|\w+://)~', $path) ? $path : dirname($scope->getFile()).'/'.$path;
             // Nothing is known about a file that is not analysed, such as vendor/autoload.php
-            $rows[] = ['call', self::fileId($file), '', '', false, 'include '.basename($path), null, true];
+            $rows[] = ['call', self::fileId($file), '', '', false, 'include '.basename($path), null, true, []];
         }
 
         return $rows;
@@ -260,7 +266,7 @@ final class CallCollector implements Collector
     }
 
     /**
-     * @return list<array{'effect', string, string}|array{'call', string, string, string, bool, string, list<string>|null, bool}>
+     * @return list<BodyRow>
      */
     private function function(Expr\FuncCall $node, Scope $scope): array
     {
@@ -283,19 +289,24 @@ final class CallCollector implements Collector
         $label = $function->getName().'()';
         $effect = $this->catalogue->function($function);
         if (null !== $effect) {
-            return self::effects($this->detector->detect($effect, $node, null, $scope), $label);
+            return $this->effects($effect, $node, null, $scope, $label);
         }
         if ($function->isBuiltin()) {
             return [['effect', 'unknown: '.$label, $label]];
         }
 
-        return [['call', strtolower($function->getName()), '', '', false, $label, (new Annotations($function->getDocComment()))->does, false]];
+        $annotations = new Annotations($function->getDocComment());
+        if ($annotations->dispatches) {
+            return $this->effects('object(0):message', $node, null, $scope, $label);
+        }
+
+        return [['call', strtolower($function->getName()), '', '', false, $label, $annotations->does, false, Messages::arguments($node, $function->getVariants()[0]->getParameters(), $scope)]];
     }
 
     /**
      * @param bool $dispatch whether a subclass may run in its place
      *
-     * @return list<array{'effect', string, string}|array{'call', string, string, string, bool, string, list<string>|null, bool}>
+     * @return list<BodyRow>
      */
     private function method(Expr\CallLike $node, Type $type, Node $name, bool $dispatch, Scope $scope): array
     {
@@ -328,7 +339,7 @@ final class CallCollector implements Collector
 
             $effect = $this->catalogue->method($class, $method);
             if (null !== $effect) {
-                $rows = [...$rows, ...self::effects($this->detector->detect($effect, $node, $type, $scope), $label)];
+                $rows = [...$rows, ...$this->effects($effect, $node, $type, $scope, $label)];
                 $missing = false;
                 $model = $class->hasNativeMethod($method) ? null : $this->models->model($type);
                 $queryScope = null !== $model ? Models::scope($model, $method) : null;
@@ -345,6 +356,11 @@ final class CallCollector implements Collector
 
             $reflection = $class->getMethod($method, $scope);
             $declaring = $reflection->getDeclaringClass();
+            $annotations = new Annotations($reflection->getDocComment());
+            if ($annotations->dispatches) {
+                $rows = [...$rows, ...$this->effects('object(0):message', $node, $type, $scope, $label)];
+                continue;
+            }
             $rows[] = [
                 'call',
                 strtolower($declaring->getName().'::'.$reflection->getName()),
@@ -352,8 +368,9 @@ final class CallCollector implements Collector
                 strtolower($reflection->getName()),
                 $dispatch && !$reflection->isPrivate() && !$class->isFinalByKeyword() && !$reflection->isFinal()->yes(),
                 $label,
-                (new Annotations($reflection->getDocComment()))->does,
+                $annotations->does,
                 $reflection->hasSideEffects()->no() || $this->catalogue->isHarmless($declaring) || $this->isFromHarmlessTrait($declaring, $method),
+                Messages::arguments($node, $reflection->getVariants()[0]->getParameters(), $scope),
             ];
         }
         // In a union or an intersection, another class may have it. Without a constructor, "new" does nothing
@@ -379,12 +396,17 @@ final class CallCollector implements Collector
     }
 
     /**
-     * @param list<string> $effects
+     * @param string $effect from the catalogue
      *
-     * @return list<array{'effect', string, string}>
+     * @return list<array{'effect', string, string}|array{'dispatch', string, Message}>
      */
-    private static function effects(array $effects, string $label): array
+    private function effects(string $effect, Expr\CallLike $node, ?Type $object, Scope $scope, string $label): array
     {
-        return array_map(static fn(string $effect): array => ['effect', $effect, $label], $effects);
+        $message = Messages::sent($effect, $node, $object, $scope);
+        if (null !== $message) {
+            return [['dispatch', $label, $message]];
+        }
+
+        return array_map(static fn(string $effect): array => ['effect', $effect, $label], $this->detector->detect($effect, $node, $object, $scope));
     }
 }

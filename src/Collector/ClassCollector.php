@@ -54,7 +54,7 @@ final class ClassCollector implements Collector
     public function processNode(Node $node, Scope $scope): ?array
     {
         $class = $node->getClassReflection();
-        if (!$this->scoped->contains($class->getName())) {
+        if (!$this->scoped->contains($class->getName(), $scope)) {
             return null;
         }
 
@@ -77,6 +77,7 @@ final class ClassCollector implements Collector
             $methods,
             $class->isInterface() || $class->isAbstract() ? [] : $this->entries($node, $class, $methods, $scope),
             (new Annotations($node->getOriginalNode()->getDocComment()?->getText()))->only,
+            Handlers::of($node, $class, $scope),
         ];
     }
 
@@ -88,7 +89,7 @@ final class ClassCollector implements Collector
     private function entries(InClassNode $node, ClassReflection $class, array $methods, Scope $scope): array
     {
         $entries = [];
-        $attributes = self::attributes($node->getOriginalNode()->attrGroups);
+        $attributes = Attributes::of($node->getOriginalNode()->attrGroups);
         $lines = [];
         foreach ($node->getOriginalNode()->getMethods() as $method) {
             $lines[$method->name->toLowerString()] = $method->name->getStartLine();
@@ -100,7 +101,7 @@ final class ClassCollector implements Collector
         $prefix = '';
         foreach (self::ROUTES as $route) {
             foreach ($attributes[$route] ?? [] as $attribute) {
-                $path = self::text($attribute, 'path', 0, $scope) ?? '';
+                $path = Attributes::text($attribute, 'path', 0, $scope) ?? '';
                 if (in_array('__invoke', $methods, true)) {
                     $add(self::verbs($attribute, $scope).' '.$path.'  '.$class->getName(), '__invoke');
                 } else {
@@ -110,7 +111,7 @@ final class ClassCollector implements Collector
         }
         foreach ($attributes[self::COMMAND] ?? [] as $attribute) {
             foreach (array_intersect(['__invoke', 'execute', 'interact', 'initialize'], $methods) as $method) {
-                $add((self::text($attribute, 'name', 0, $scope) ?? 'command').'  '.$class->getName(), $method);
+                $add((Attributes::text($attribute, 'name', 0, $scope) ?? 'command').'  '.$class->getName(), $method);
             }
         }
         if (!isset($attributes[self::COMMAND]) && $class->is('Symfony\Component\Console\Command\Command') && !$class->is('Illuminate\Console\Command')) {
@@ -120,7 +121,7 @@ final class ClassCollector implements Collector
         }
         foreach (self::HANDLERS as $handler => $label) {
             foreach ($attributes[$handler] ?? [] as $attribute) {
-                $method = self::text($attribute, 'method', -1, $scope) ?? '__invoke';
+                $method = Attributes::text($attribute, 'method', -1, $scope) ?? '__invoke';
                 $add($label.'  '.$class->getName().'::'.$method, $method);
             }
         }
@@ -170,7 +171,7 @@ final class ClassCollector implements Collector
     {
         foreach (['illuminate\console\attributes\signature', self::COMMAND] as $name) {
             foreach ($attributes[$name] ?? [] as $attribute) {
-                return Routes::command(self::text($attribute, 'signature', 0, $scope) ?? self::text($attribute, 'name', 0, $scope) ?? '');
+                return Routes::command(Attributes::text($attribute, 'signature', 0, $scope) ?? Attributes::text($attribute, 'name', 0, $scope) ?? '');
             }
         }
         foreach ($node->getOriginalNode()->getProperties() as $property) {
@@ -192,10 +193,10 @@ final class ClassCollector implements Collector
     private function methodEntries(ClassMethod $method, ClassReflection $class, string $prefix, bool $isSubscriber, callable $add, Scope $scope): void
     {
         $name = $class->getName().'::'.$method->name->name;
-        $attributes = self::attributes($method->attrGroups);
+        $attributes = Attributes::of($method->attrGroups);
         foreach (self::ROUTES as $route) {
             foreach ($attributes[$route] ?? [] as $attribute) {
-                $add(self::verbs($attribute, $scope).' '.$prefix.(self::text($attribute, 'path', 0, $scope) ?? '').'  '.$name, $method->name->name);
+                $add(self::verbs($attribute, $scope).' '.$prefix.(Attributes::text($attribute, 'path', 0, $scope) ?? '').'  '.$name, $method->name->name);
             }
         }
         foreach (self::HANDLERS as $handler => $label) {
@@ -211,59 +212,9 @@ final class ClassCollector implements Collector
         }
     }
 
-    /**
-     * @param array<Node\AttributeGroup> $groups
-     *
-     * @return array<string, non-empty-list<Node\Attribute>>
-     */
-    private static function attributes(array $groups): array
-    {
-        $attributes = [];
-        foreach ($groups as $group) {
-            foreach ($group->attrs as $attribute) {
-                $attributes[$attribute->name->toLowerString()][] = $attribute;
-            }
-        }
-
-        return $attributes;
-    }
-
-    private static function argument(Node\Attribute $attribute, string $name, int $position): ?Node\Expr
-    {
-        foreach ($attribute->args as $index => $argument) {
-            if (null === $argument->name ? $index === $position : $argument->name->name === $name) {
-                return $argument->value;
-            }
-        }
-
-        return null;
-    }
-
-    private static function text(Node\Attribute $attribute, string $name, int $position, Scope $scope): ?string
-    {
-        $argument = self::argument($attribute, $name, $position);
-        if (null === $argument) {
-            return null;
-        }
-        $type = $scope->getType($argument);
-        foreach ($type->getConstantStrings() as $text) {
-            return $text->getValue();
-        }
-        // A path for each language: the first one is enough to recognise the route
-        foreach ($type->getConstantArrays() as $array) {
-            foreach ($array->getValueTypes() as $value) {
-                foreach ($value->getConstantStrings() as $text) {
-                    return $text->getValue();
-                }
-            }
-        }
-
-        return null;
-    }
-
     private static function verbs(Node\Attribute $attribute, Scope $scope): string
     {
-        $argument = self::argument($attribute, 'methods', -1);
+        $argument = Attributes::argument($attribute, 'methods', -1);
         if (null === $argument) {
             return 'ANY';
         }

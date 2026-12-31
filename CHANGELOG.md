@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Message buses: whoever sends a message also does what its handlers do. The buses of the project are found by
+  themselves, and `buses` or `@hallpass-dispatches` declare the ones that use a container
+- Fixed: anonymous classes inside of the ignored namespaces, such as the ones of the tests, were not ignored
+
 ## 0.2.1 - 2026-12-31
 
 - Fixed: functions of the project with the name of a helper of Laravel, such as `cache()`, were taken for it in projects

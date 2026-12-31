@@ -275,7 +275,7 @@ final class Routes
         return [
             'call', $id, $line, strtolower($reflection->getDeclaringClass()->getName().'::'.$reflection->getName()), strtolower($class->getName()),
             strtolower($reflection->getName()), false, '__construct' === $method ? 'new '.$short.'()' : $short.'::'.$reflection->getName().'()',
-            (new Annotations($reflection->getDocComment()))->does, $isHarmless,
+            (new Annotations($reflection->getDocComment()))->does, $isHarmless, [],
         ];
     }
 
