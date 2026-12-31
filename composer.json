@@ -1,7 +1,7 @@
 {
     "name": "raulfraile/hallpass",
     "description": "PHPStan extension that keeps track of what each part of the code may do: database, network, disk, email...",
-    "keywords": ["phpstan", "phpstan-extension", "static analysis", "effects", "side effects", "permissions", "guardrails", "ai", "symfony", "dev"],
+    "keywords": ["phpstan", "phpstan-extension", "static analysis", "effects", "side effects", "permissions", "guardrails", "ai", "symfony", "laravel", "dev"],
     "homepage": "https://github.com/raulfraile/hallpass",
     "type": "phpstan-extension",
     "license": "MIT",

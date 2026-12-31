@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 - 2026-12-31
 
 - Laravel: routes, commands, jobs, listeners and middleware are entries, and the effects of its classes are known
 - The alias of a table is not in its name: `users as u` is `users`
