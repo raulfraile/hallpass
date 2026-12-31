@@ -41,7 +41,8 @@ final class ClassCollector implements Collector
      */
     public function __construct(private Scoped $scoped, array $entryPoints)
     {
-        $this->entryPoints = Pattern::compile($entryPoints);
+        // With or without the parentheses, as the other options have them
+        $this->entryPoints = Pattern::compile(array_map(static fn(string $name): string => str_replace('()', '', $name), $entryPoints));
     }
 
     public function getNodeType(): string
@@ -151,7 +152,7 @@ final class ClassCollector implements Collector
         if ($isSubscriber && $method->isPublic() && !$method->isStatic() && !str_starts_with($method->name->name, '__')) {
             $add('event  '.$name, $method->name->name);
         }
-        if (1 === preg_match($this->entryPoints, $name.'()')) {
+        if (1 === preg_match($this->entryPoints, $name)) {
             $add('method  '.$name, $method->name->name);
         }
     }

@@ -105,6 +105,17 @@ final class PermissionsFileTest extends TestCase
         self::assertSame([0, []], $this->analyse('src/App.php'));
     }
 
+    public function testEntryPointsOfTheProject(): void
+    {
+        $this->replace('phpstan.neon', "    hallpass:\n", "    hallpass:\n        entryPoints: ['App\*Service::show', 'App\Invoices::find()']\n");
+        $this->update();
+
+        self::assertStringContainsString('"method  App\\\\InvoiceService::show": [', $this->permissions());
+        self::assertStringContainsString('"method  App\\\\Invoices::find": [', $this->permissions());
+        self::assertSame(6, substr_count($this->permissions(), '": ['));
+        self::assertSame([0, []], $this->analyse());
+    }
+
     public function testLimits(): void
     {
         $this->update();
