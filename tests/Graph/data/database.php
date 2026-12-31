@@ -17,6 +17,11 @@ class UserRepository extends EntityRepository
     }
 }
 
+function magic(UserRepository $users): void // does: database.read: Hallpass\Examples\Database\User
+{
+    $users->findOneByEmail('x');
+}
+
 final class Queries
 {
     private const SELECT = 'SELECT * FROM users u JOIN teams t ON t.id = u.team';
@@ -54,6 +59,10 @@ final class Queries
     {
         $this->connection->fetchOne($sql);
         $this->connection->executeStatement($sql);
+    }
+    public function wordsLikeTables(): void // does: database.read: users
+    {
+        $this->connection->fetchOne('SELECT EXTRACT(YEAR FROM born) FROM users WHERE (:from IS NULL OR born IS DISTINCT FROM :from)');
     }
     public function session(): void
     {

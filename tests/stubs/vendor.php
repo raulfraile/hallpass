@@ -27,6 +27,7 @@ namespace Doctrine\ORM {
     {
         public function findAll(): array { return []; }
         public function findBy(array $criteria): array { return []; }
+        public function __call(string $method, array $arguments) { return null; }
     }
 }
 namespace Symfony\Contracts\HttpClient {

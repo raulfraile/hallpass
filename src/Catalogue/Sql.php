@@ -23,6 +23,8 @@ final class Sql
     public static function effects(string $query, string $default): array
     {
         $query = (string) preg_replace(["/'(?:[^'\\\\]|''|\\\\.)*'/s", '/--[^\n]*/', '~/\*.*?\*/~s'], ["''", '', ''], $query);
+        // Functions that also use FROM: EXTRACT(YEAR FROM day)
+        $query = (string) preg_replace('/\b(EXTRACT|TRIM|SUBSTRING|OVERLAY)\s*\([^()]*?\bFROM\b/i', '$1(', $query);
         if (1 !== preg_match('/^[\s(]*(\w+)/', $query, $match)) {
             return [$default.': *'];
         }
@@ -37,7 +39,7 @@ final class Sql
 
         $effects = [];
         preg_match_all(
-            '/\b(INSERT\s+(?:OR\s+\w+\s+|IGNORE\s+)?INTO|REPLACE\s+INTO|DELETE\s+FROM|DELETE(?=\s+[\w\\\\]*\\\\)|MERGE\s+INTO|TRUNCATE(?:\s+TABLE)?|(?<!DO\s)(?<!FOR\s)(?<!KEY\s)UPDATE(?:\s+OR\s+\w+)?|FROM|JOIN|(?:CREATE|DROP|ALTER)\s+TABLE(?:\s+IF\s+(?:NOT\s+)?EXISTS)?)\s+(["`\[]?[\w.\\\\]+|\0)/i',
+            '/(?<![:@$.\w])(?<!DISTINCT\s)(INSERT\s+(?:OR\s+\w+\s+|IGNORE\s+)?INTO|REPLACE\s+INTO|DELETE\s+FROM|DELETE(?=\s+[\w\\\\]*\\\\)|MERGE\s+INTO|TRUNCATE(?:\s+TABLE)?|(?<!DO\s)(?<!FOR\s)(?<!KEY\s)UPDATE(?:\s+OR\s+\w+)?|FROM|JOIN|(?:CREATE|DROP|ALTER)\s+TABLE(?:\s+IF\s+(?:NOT\s+)?EXISTS)?)\s+(["`\[]?[\w.\\\\]+|\0)/i',
             $query,
             $places,
             PREG_SET_ORDER,

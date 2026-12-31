@@ -75,6 +75,8 @@ final class EffectDetector
                 }
 
                 return [];
+            case 'given': // only with the argument
+                return null !== $argument && !$scope->getType($argument)->isNull()->yes() ? [$kind] : [];
             case 'missing': // only without the argument
                 return null === $argument && !self::isUnpacked($node) ? [$kind] : [];
         }

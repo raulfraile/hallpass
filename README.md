@@ -1,0 +1,128 @@
+# Hallpass
+
+A [PHPStan](https://phpstan.org) extension that keeps track of what each part of your code may **do**: read or write a
+table, call another server, write to the disk, send an email...
+
+Somebody, or an AI, changes a function five calls below a controller, and now that page also calls another server. The
+diff does not show it, but Hallpass does:
+
+```
+GET /invoices/{id} may not do this: network: api.example.com.
+Path: InvoiceService::show() (InvoiceController.php:39) → Invoices::find() (InvoiceService.php:27) → file_get_contents() (Invoices.php:16)
+```
+
+## The permissions file
+
+`hallpass.json` lists what each route, command and listener does. You keep it in the repository:
+
+```json
+{
+    "GET /invoices/{id}  App\\Controller\\InvoiceController::show": [
+        "database.read: invoices, owners"
+    ],
+    "app:rates:update  App\\Command\\UpdateRatesCommand": [
+        "clock",
+        "database.write: rates",
+        "network: api.example.com"
+    ]
+}
+```
+
+If the code does something that is not in the file, PHPStan fails. If the change is right, update the file, and the new
+permission is a line in the diff that somebody can review:
+
+```bash
+vendor/bin/phpstan analyse --error-format=hallpass
+```
+
+Permissions that are no longer used are errors too, so the file is always what the code does today.
+
+An AI can also run that command. Hallpass does not stop it: it makes the change **visible**. Review the changes in
+`hallpass.json`, for example with a `CODEOWNERS` rule, and use limits for what must never happen.
+
+## Installation
+
+```bash
+composer require --dev raulfraile/hallpass phpstan/extension-installer
+vendor/bin/phpstan analyse --error-format=hallpass
+```
+
+Without the extension installer, include `vendor/raulfraile/hallpass/extension.neon` in your `phpstan.neon`.
+
+It needs PHP 8.1 or later and PHPStan 2.1.2 or later. Analyse the whole project: with only some files, it says nothing.
+
+## Limits
+
+What a part of the code may do, also through what it calls. Anything else is an error:
+
+```neon
+parameters:
+    hallpass:
+        limits:
+            'App\Domain\*': [] # nothing
+            'App\Reporting\*': [database.read, clock]
+```
+
+Or in the code:
+
+```php
+#[Only(Effect::DatabaseRead, Effect::Clock)]
+final class MonthlyReport
+```
+
+If a function has several limits, all of them must allow the effect, so an attribute cannot loosen a limit of the
+configuration. PHP does not load the class of an attribute unless something asks for it, so Hallpass can stay in
+`require-dev`.
+
+## Effects
+
+`database.read`, `database.write`, `network`, `disk.read`, `disk.write`, `email`, `message`, `cache`, `session`, `log`,
+`process`, `clock`, `random`, `environment` and `unknown`.
+
+Hallpass already knows the functions of PHP, and the most used parts of Symfony, Doctrine, Guzzle and the PSR interfaces.
+It looks at the arguments: a `SELECT` reads and a `DELETE` writes, `php://memory` is not the disk, and
+`new DateTimeImmutable('2020-01-01')` does not need the clock. Tables, hosts and messages are shown if they are written in
+the code, and `*` if they are only known when it runs.
+
+`unknown` is a call that Hallpass cannot follow, such as a library that it does not know. Tell it what it does:
+
+```neon
+parameters:
+    hallpass:
+        effects:
+            'Vendor\Payments::charge()': network
+            'Vendor\Payments::*()': none
+        harmless:
+            - 'Vendor\Text\*'
+```
+
+More options:
+
+```neon
+parameters:
+    hallpass:
+        file: %currentWorkingDirectory%/hallpass.json
+        entryPoints: # besides routes, commands, listeners, message handlers and scheduled tasks
+            - 'App\Job\*::handle'
+        ignore: # their code does not count
+            - 'Tests\*'
+            - '*\Tests\*'
+```
+
+## What it does not see
+
+- Listeners that run when an event is dispatched. They are entries of their own in the file.
+- Code that PHP runs by itself: `__toString()`, `__get()`, destructors, property hooks, iterators.
+- The constructors of the services that a container creates.
+- Functions called by their name in a text, such as `call_user_func('unlink')`.
+- Templates, and what the database does by itself, such as triggers.
+- Dates in a variable. `new DateTimeImmutable($text)` is not the clock, even if the text is `now`.
+
+And it may show more than what really happens:
+
+- A call to an interface counts for all its implementations.
+- It does not look at conditions: something that only happens sometimes is also in the file.
+
+## License
+
+MIT

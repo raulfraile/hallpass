@@ -69,7 +69,7 @@ final class Catalogue
     public function method(ClassReflection $class, string $method): ?string
     {
         $method = strtolower($method);
-        foreach ([$class, ...array_values($class->getAncestors())] as $ancestor) {
+        foreach ([$class, ...array_values($class->getAncestors()), ...array_values($class->getTraits(true))] as $ancestor) {
             $name = strtolower($ancestor->getName());
             if (!isset($this->methods[$name])) {
                 continue;
@@ -84,7 +84,8 @@ final class Catalogue
             }
         }
 
-        return null;
+        // findOneByEmail() and other methods that only exist through __call()
+        return '__call' !== $method && !$class->hasNativeMethod($method) && $class->hasNativeMethod('__call') ? $this->method($class, '__call') : null;
     }
 
     public function isHarmless(ClassReflection $class): bool

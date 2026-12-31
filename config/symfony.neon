@@ -71,6 +71,11 @@ parameters:
             'Symfony\Bundle\FrameworkBundle\Controller\AbstractController::addFlash()': session
             'Symfony\Bundle\FrameworkBundle\Controller\AbstractController::file()': disk.read
             'Twig\Environment::render()': none
+            'Symfony\Bundle\SecurityBundle\Security::login()': session
+            'Symfony\Bundle\SecurityBundle\Security::logout()': session
+            'Symfony\Component\Security\Http\Util\TargetPathTrait::saveTargetPath()': session
+            'Symfony\Component\Security\Http\Util\TargetPathTrait::getTargetPath()': session
+            'Symfony\Component\Security\Http\Util\TargetPathTrait::removeTargetPath()': session
 
         harmless: # only work in memory, or with something that another function opened
             - 'Symfony\Component\HttpFoundation\*'
@@ -113,3 +118,4 @@ parameters:
             - 'Psr\*'
             - 'Twig\*'
             - 'GuzzleHttp\Psr7\*'
+            - 'Symfony\Bundle\SecurityBundle\*'
