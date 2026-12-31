@@ -6,6 +6,7 @@ namespace Hallpass\Collector;
 
 use Hallpass\Annotation\Annotations;
 use Hallpass\Graph\Graph;
+use Hallpass\Laravel\Routes;
 use Hallpass\Pattern;
 use PhpParser\Node;
 use PhpParser\Node\Stmt\ClassMethod;
@@ -112,7 +113,7 @@ final class ClassCollector implements Collector
                 $add((self::text($attribute, 'name', 0, $scope) ?? 'command').'  '.$class->getName(), $method);
             }
         }
-        if (!isset($attributes[self::COMMAND]) && $class->is('Symfony\Component\Console\Command\Command')) {
+        if (!isset($attributes[self::COMMAND]) && $class->is('Symfony\Component\Console\Command\Command') && !$class->is('Illuminate\Console\Command')) {
             foreach (array_intersect(['execute', 'interact', 'initialize'], $methods) as $method) {
                 $add('command  '.$class->getName(), $method);
             }
@@ -124,12 +125,65 @@ final class ClassCollector implements Collector
             }
         }
 
+        $this->laravelEntries($node, $class, $attributes, $add, $scope);
+
         $isSubscriber = $class->is('Symfony\Component\EventDispatcher\EventSubscriberInterface');
         foreach ($node->getOriginalNode()->getMethods() as $method) {
             $this->methodEntries($method, $class, $prefix, $isSubscriber, $add, $scope);
         }
 
         return $entries;
+    }
+
+    /**
+     * Commands, jobs, listeners and middleware of Laravel, that it finds by their class.
+     *
+     * @param array<string, non-empty-list<Node\Attribute>> $attributes
+     * @param callable(string, string): void                $add
+     */
+    private function laravelEntries(InClassNode $node, ClassReflection $class, array $attributes, callable $add, Scope $scope): void
+    {
+        $isListener = str_contains($class->getName(), '\\Listeners\\');
+        foreach ($node->getOriginalNode()->getMethods() as $method) {
+            $name = $method->name->name;
+            if (!$method->isPublic() || $method->isStatic()) {
+                continue;
+            }
+            if ($isListener && (str_starts_with($name, 'handle') || '__invoke' === $name)) {
+                $add('event  '.$class->getName().'::'.$name, $name);
+            } elseif ('handle' !== $name) {
+                continue;
+            } elseif ($class->is('Illuminate\Console\Command')) {
+                $add($this->commandName($node, $attributes, $scope).'  '.$class->getName(), $name);
+            } elseif ($class->is('Illuminate\Contracts\Queue\ShouldQueue') || isset($class->getTraits(true)['Illuminate\Foundation\Bus\Dispatchable'])) {
+                $add('job  '.$class->getName(), $name);
+            } elseif (isset($method->params[1]) && $method->params[1]->var instanceof Node\Expr\Variable && 'next' === $method->params[1]->var->name) {
+                $add('middleware  '.$class->getName(), $name);
+            }
+        }
+    }
+
+    /**
+     * @param array<string, non-empty-list<Node\Attribute>> $attributes
+     */
+    private function commandName(InClassNode $node, array $attributes, Scope $scope): string
+    {
+        foreach (['illuminate\console\attributes\signature', self::COMMAND] as $name) {
+            foreach ($attributes[$name] ?? [] as $attribute) {
+                return Routes::command(self::text($attribute, 'signature', 0, $scope) ?? self::text($attribute, 'name', 0, $scope) ?? '');
+            }
+        }
+        foreach ($node->getOriginalNode()->getProperties() as $property) {
+            foreach ($property->props as $item) {
+                if (in_array($item->name->name, ['signature', 'name'], true) && null !== $item->default) {
+                    foreach ($scope->getType($item->default)->getConstantStrings() as $signature) {
+                        return Routes::command($signature->getValue());
+                    }
+                }
+            }
+        }
+
+        return 'command';
     }
 
     /**

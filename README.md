@@ -86,7 +86,8 @@ an interface does not limit the classes that implement it.
 `database.read`, `database.write`, `network`, `disk.read`, `disk.write`, `email`, `message`, `cache`, `session`, `log`,
 `process`, `clock`, `random`, `environment` and `unknown`.
 
-Hallpass already knows the functions of PHP, and the most used parts of Symfony, Doctrine, Guzzle and the PSR interfaces.
+Hallpass already knows the functions of PHP, and the most used parts of Symfony, Laravel, Doctrine, Guzzle and the PSR
+interfaces.
 It looks at the arguments: a `SELECT` reads and a `DELETE` writes, `php://memory` is not the disk, and
 `new DateTimeImmutable('2020-01-01')` does not need the clock. Tables, hosts and messages are shown if they are written in
 the code, and `*` if they are only known when it runs.
@@ -136,9 +137,37 @@ parameters:
             - '*\Tests\*'
 ```
 
+## Laravel
+
+Its routes, commands, jobs, listeners and middleware are entries of the file. The routes are only seen if they are
+analysed, and most projects only have `app` in their paths:
+
+```neon
+parameters:
+    paths:
+        - app
+        - routes
+```
+
+Eloquent shows the class of the model, and `DB::table()` the table. The models that a route loads for its arguments, and
+the rules of the form requests, count too. [Larastan](https://github.com/larastan/larastan) is not needed, but without it
+PHPStan does not know the type of a query that is kept in a variable, `$query = User::where(...)`, and what it does later
+is `unknown`.
+
+The facades of the project are `unknown` too, as only the container knows their class. Tell Hallpass what they do:
+
+```neon
+parameters:
+    hallpass:
+        effects:
+            'App\Facades\License::*()': cache
+```
+
 ## What it does not see
 
-- Laravel: its routes are not entries, and the effects of its classes are not known yet.
+- In Laravel: policies, events of the models and observers, casts and accessors, relations loaded by name such as
+  `with('posts')`, validation rules that query the database, Blade, and the closures of `Schedule::call()`. The prefix that
+  a route file gets in `bootstrap/app.php` is not in the names of its routes.
 - Entities that Symfony loads for the arguments of a controller, such as `show(Post $post)`.
 - Listeners that run when an event is dispatched. They are entries of their own in the file.
 - Code that PHP runs by itself: `__toString()`, `__get()`, destructors, property hooks, iterators.

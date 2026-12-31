@@ -145,6 +145,38 @@ final class PermissionsFileTest extends TestCase
         self::assertSame([0, []], $this->analyse());
     }
 
+    public function testLaravel(): void
+    {
+        unlink($this->directory.'/src/App.php');
+        mkdir($this->directory.'/routes');
+        copy(__DIR__.'/laravel/app/App.php', $this->directory.'/src/App.php');
+        copy(__DIR__.'/laravel/routes/web.php', $this->directory.'/routes/web.php');
+        $this->replace('phpstan.neon', 'paths: [src]', 'paths: [src, routes]');
+        $this->replace('phpstan.neon', '/tests/stubs/vendor.php]', '/tests/stubs/vendor.php, '.dirname(__DIR__).'/stubs/laravel.php]');
+        $this->update();
+
+        self::assertSame([
+            'GET /admin/list  App\Http\UserController::index' => ['random'],
+            'GET /admin/time/{user}  routes/web.php' => ['clock', 'database.read: App\Models\User'],
+            'GET /ping  App\Http\PingController' => ['network: api.example.com'],
+            'GET /users  App\Http\UserController::index' => ['random'],
+            'GET /users/{id}  App\Http\UserController::show' => ['database.read: App\Models\User', 'random'],
+            'GET /version  routes/web.php' => ['environment'],
+            'GET|POST /admin/users/{user}  App\Http\UserController::show' => ['database.read: App\Models\User', 'random'],
+            'POST /users  App\Http\UserController::store' => ['database.write: App\Models\User', 'environment', 'random'],
+            'app:clean  routes/web.php' => ['disk.write'],
+            'event  App\Listeners\Welcome::handle' => ['clock'],
+            'job  App\Jobs\CleanUp' => ['disk.write'],
+            'middleware  App\Http\CheckAge' => [],
+            'users:prune  App\Console\PruneCommand' => ['clock'],
+        ], json_decode($this->permissions(), true));
+        self::assertSame([0, []], $this->analyse());
+
+        $this->replace('routes/web.php', "return getenv('VERSION');", "return getenv('VERSION').time();");
+        [, $errors] = $this->analyse();
+        self::assertSame(['GET /version may not do this: clock.'], array_column($errors, 'message'));
+    }
+
     public function testLimits(): void
     {
         $this->update();

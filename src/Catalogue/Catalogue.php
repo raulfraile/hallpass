@@ -85,7 +85,7 @@ final class Catalogue
         }
 
         // findOneByEmail() and other methods that only exist through __call()
-        return '__call' !== $method && !$class->hasNativeMethod($method) && $class->hasNativeMethod('__call') ? $this->method($class, '__call') : null;
+        return !in_array($method, ['__call', '__construct'], true) && !$class->hasNativeMethod($method) && $class->hasNativeMethod('__call') ? $this->method($class, '__call') : null;
     }
 
     public function isHarmless(ClassReflection $class): bool

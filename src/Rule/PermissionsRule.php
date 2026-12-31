@@ -92,6 +92,6 @@ final class PermissionsRule implements Rule
     {
         [$label, $class] = explode('  ', $name, 2) + [1 => ''];
 
-        return in_array($label, ['event', 'message', 'schedule', 'command', 'method', 'page'], true) ? $class : $label;
+        return in_array($label, ['event', 'message', 'schedule', 'command', 'method', 'page', 'job', 'middleware'], true) ? $class : $label;
     }
 }

@@ -8,6 +8,8 @@ use Hallpass\Annotation\Annotations;
 use Hallpass\Catalogue\Catalogue;
 use Hallpass\Catalogue\EffectDetector;
 use Hallpass\Graph\Graph;
+use Hallpass\Laravel\Models;
+use Hallpass\Laravel\Routes;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PHPStan\Analyser\Scope;
@@ -18,6 +20,7 @@ use PHPStan\Node\InClassMethodNode;
 use PHPStan\Node\InFunctionNode;
 use PHPStan\Node\MethodCallableNode;
 use PHPStan\Node\StaticMethodCallableNode;
+use PHPStan\Reflection\ClassReflection;
 use PHPStan\Reflection\MethodReflection;
 use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Type\Type;
@@ -38,6 +41,8 @@ final class CallCollector implements Collector
         private EffectDetector $detector,
         private Scoped $scoped,
         private Pages $pages,
+        private Routes $routes,
+        private Models $models,
     ) {}
 
     public function getNodeType(): string
@@ -52,7 +57,10 @@ final class CallCollector implements Collector
             $node = $node->getOriginalNode();
         }
         if ($node instanceof FileNode) {
-            return [['start', self::fileId($scope->getFile()), $this->pages->line($node), basename($scope->getFile()), true, [], [], $this->pages->name($scope->getFile())]];
+            return [
+                ['start', self::fileId($scope->getFile()), $this->pages->line($node), basename($scope->getFile()), true, [], [], $this->pages->name($scope->getFile())],
+                ...$this->routes->rows($node, $scope->getFile()),
+            ];
         }
         $isStart = $node instanceof InClassMethodNode || $node instanceof InFunctionNode;
         if (!$isStart && !$node instanceof Expr) {
@@ -60,6 +68,10 @@ final class CallCollector implements Collector
         }
 
         $function = $scope->getFunction();
+        $route = $node instanceof Expr && !$scope->isInTrait() ? $this->routes->functionOf($node) : null;
+        if (null !== $route) {
+            return $this->withCaller($route, $node, $scope);
+        }
         if (null === $function) {
             // The code of a file, but not the attributes and constants of a class
             return $node instanceof Expr && !$scope->isInClass() ? $this->withCaller(self::fileId($scope->getFile()), $node, $scope) : null;
@@ -142,8 +154,45 @@ final class CallCollector implements Collector
         if ($node instanceof Expr\Include_) {
             return $this->include($node, $scope);
         }
+        if ($node instanceof Expr\PropertyFetch || $node instanceof Expr\NullsafePropertyFetch) {
+            return $this->relation($node, $scope);
+        }
 
         return [];
+    }
+
+    /**
+     * $user->posts runs the method posts() of the model.
+     *
+     * @return list<array{'effect', string, string}|array{'call', string, string, string, bool, string, list<string>|null, bool}>
+     */
+    private function relation(Expr\PropertyFetch|Expr\NullsafePropertyFetch $node, Scope $scope): array
+    {
+        if (!$node->name instanceof Node\Identifier) {
+            return [];
+        }
+        $name = $node->name->name;
+        foreach (TypeCombinator::removeNull($scope->getType($node->var))->getObjectClassReflections() as $class) {
+            if ($class->is(Models::MODEL) && !$class->hasNativeProperty($name) && $class->hasNativeMethod($name) && !str_starts_with($class->getNativeMethod($name)->getDeclaringClass()->getName(), 'Illuminate\\')) {
+                return [self::ownMethod($class, $name)];
+            }
+        }
+
+        return [];
+    }
+
+    /**
+     * @return array{'call', string, string, string, bool, string, list<string>|null, bool}
+     */
+    private static function ownMethod(ClassReflection $class, string $method): array
+    {
+        $reflection = $class->getNativeMethod($method);
+        $short = substr((string) strrchr('\\'.$class->getName(), '\\'), 1);
+
+        return [
+            'call', strtolower($reflection->getDeclaringClass()->getName().'::'.$reflection->getName()), strtolower($class->getName()), strtolower($reflection->getName()),
+            false, $short.'::'.$reflection->getName().'()', (new Annotations($reflection->getDocComment()))->does, false,
+        ];
     }
 
     /**
@@ -257,6 +306,10 @@ final class CallCollector implements Collector
         $method = $name->name;
         $type = TypeCombinator::removeNull($type);
         $classes = $type->getObjectClassReflections();
+        if ([] === $classes && ($node instanceof Expr\MethodCall || $node instanceof Expr\NullsafeMethodCall)) {
+            $type = $this->models->type($node->var, $scope) ?? $type;
+            $classes = $type->getObjectClassReflections();
+        }
         if ([] === $classes) {
             // Not an object: PHPStan already reports it
             if ($type->isObject()->no() && '__construct' !== $method) {
@@ -277,6 +330,11 @@ final class CallCollector implements Collector
             if (null !== $effect) {
                 $rows = [...$rows, ...self::effects($this->detector->detect($effect, $node, $type, $scope), $label)];
                 $missing = false;
+                $model = $class->hasNativeMethod($method) ? null : $this->models->model($type);
+                $queryScope = null !== $model ? Models::scope($model, $method) : null;
+                if (null !== $model && null !== $queryScope) {
+                    $rows[] = self::ownMethod($model, $queryScope);
+                }
                 continue;
             }
             if (!$class->hasMethod($method)) {
@@ -295,7 +353,7 @@ final class CallCollector implements Collector
                 $dispatch && !$reflection->isPrivate() && !$class->isFinalByKeyword() && !$reflection->isFinal()->yes(),
                 $label,
                 (new Annotations($reflection->getDocComment()))->does,
-                $reflection->hasSideEffects()->no() || $this->catalogue->isHarmless($declaring),
+                $reflection->hasSideEffects()->no() || $this->catalogue->isHarmless($declaring) || $this->isFromHarmlessTrait($declaring, $method),
             ];
         }
         // In a union or an intersection, another class may have it. Without a constructor, "new" does nothing
@@ -304,6 +362,20 @@ final class CallCollector implements Collector
         }
 
         return $rows;
+    }
+
+    /**
+     * For PHPStan, a method of a trait is of the class that uses it. If the class replaces it, its own code counts.
+     */
+    private function isFromHarmlessTrait(ClassReflection $class, string $method): bool
+    {
+        foreach ($class->getTraits(true) as $trait) {
+            if ($trait->hasNativeMethod($method) && $this->catalogue->isHarmless($trait)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

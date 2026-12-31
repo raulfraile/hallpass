@@ -41,6 +41,17 @@ final class Pages
         return 1 === preg_match($this->pages, $path) ? 'page  '.$path : null;
     }
 
+    /**
+     * The path of a file, from the folder of the permissions file if it is inside.
+     */
+    public function relative(string $file): string
+    {
+        $path = realpath($file);
+        $path = str_replace('\\', '/', false === $path ? $file : $path);
+
+        return str_starts_with($path, $this->directory) ? substr($path, strlen($this->directory)) : basename($path);
+    }
+
     public function line(FileNode $node): int
     {
         return ($node->getNodes()[0] ?? $node)->getStartLine();

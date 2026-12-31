@@ -12,6 +12,7 @@ parameters:
     excludePaths:
         - tests/*/data/*
         - tests/EndToEnd/app/*
+        - tests/EndToEnd/laravel/*
         - tests/stubs/*
     ignoreErrors:
         # The collector takes all the nodes, and these are the ones that it needs

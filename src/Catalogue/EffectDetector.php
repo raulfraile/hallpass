@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hallpass\Catalogue;
 
+use Hallpass\Laravel\Models;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PHPStan\Analyser\Scope;
@@ -16,6 +17,8 @@ final class EffectDetector
 {
     /** Streams of PHP that do not touch the disk */
     private const MEMORY = '~^(?:php://|data:)~i';
+
+    public function __construct(private Models $models) {}
 
     /**
      * @param string $effect from the catalogue: "network", "clock+random", "sql(0):database.read"...
@@ -56,6 +59,12 @@ final class EffectDetector
                 $repository = 'Doctrine\ORM\EntityRepository';
 
                 return [$kind.': '.self::className($object?->getTemplateType($repository, 'T'))];
+            case 'self': // the class of the object, or of a static call
+                return [$kind.': '.self::className($object)];
+            case 'model': // the model of a query or relation of Laravel, or its table
+                $model = null !== $object ? $this->models->model($object) : null;
+
+                return [$kind.': '.($model?->getName() ?? self::table($node, $scope))];
             case 'url':
                 return array_values(array_unique(array_map(static fn(string $url): string => 'network: '.self::host($url), Text::of($argument, $scope))));
             case 'file':
@@ -141,7 +150,27 @@ final class EffectDetector
 
     private static function known(string $name): string
     {
+        $name = (string) preg_replace('/\s+as\s+\S+\s*$/i', '', $name); // the alias of a table
+
         return str_contains($name, Text::UNKNOWN) || '' === $name ? '*' : trim($name, '"`');
+    }
+
+    /**
+     * The table of DB::table('users')->where(...)->delete().
+     */
+    private static function table(Expr $node, Scope $scope): string
+    {
+        while ($node instanceof Expr\MethodCall || $node instanceof Expr\NullsafeMethodCall || $node instanceof Expr\StaticCall) {
+            if ($node->name instanceof Node\Identifier && in_array($node->name->toLowerString(), ['table', 'from'], true)) {
+                return self::known(Text::of(self::argument($node, 0), $scope)[0]);
+            }
+            if ($node instanceof Expr\StaticCall) {
+                break;
+            }
+            $node = $node->var;
+        }
+
+        return '*';
     }
 
     private static function className(?Type $type): string

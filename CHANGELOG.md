@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Laravel: routes, commands, jobs, listeners and middleware are entries, and the effects of its classes are known
+- The alias of a table is not in its name: `users as u` is `users`
+
 ## 0.1.1 - 2026-12-31
 
 - New option `pages`, for PHP files that are run directly, without a framework

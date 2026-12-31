@@ -2,6 +2,7 @@ includes:
     - config/php.neon
     - config/symfony.neon
     - config/doctrine.neon
+    - config/laravel.neon
 
 parametersSchema:
     hallpass: structure([
@@ -31,6 +32,8 @@ services:
             effects: %hallpass.effects%
             harmless: %hallpass.harmless%
     - Hallpass\Catalogue\EffectDetector
+    - Hallpass\Laravel\Models
+    - Hallpass\Laravel\Routes
     -
         class: Hallpass\Collector\Scoped
         arguments:

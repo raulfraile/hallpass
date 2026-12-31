@@ -6,6 +6,7 @@ $finder = PhpCsFixer\Finder::create()
     ->in([__DIR__.'/src', __DIR__.'/tests'])
     ->notPath('/data\//')
     ->notPath('/EndToEnd\/app\//')
+    ->notPath('/EndToEnd\/laravel\//')
     ->notPath('/stubs\//')
     ->append([__FILE__]);
 
