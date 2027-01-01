@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 - 2027-01-01
 
 - Message buses: whoever sends a message also does what its handlers do. The buses of the project are found by
   themselves, and `buses` or `@hallpass-dispatches` declare the ones that use a container
