@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.1 - unreleased
+## 0.3.1 - 2027-01-02
 
 Some effects are more precise now: update `hallpass.json` if it reports changes.
 
