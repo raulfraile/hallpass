@@ -55,6 +55,31 @@ final class Queries
         $this->pdo->exec('TRUNCATE users');
         $this->pdo->exec('UPDATE teams SET points = 0');
     }
+    public function everythingAfterWith(): void // does: database.delete: orders (all rows); database.read: old
+    {
+        $this->pdo->exec('WITH ids AS (SELECT id FROM old WHERE id > 1) DELETE FROM orders');
+    }
+    public function everythingWithSubquery(): void // does: database.read: old; database.write: teams (all rows)
+    {
+        $this->pdo->exec('UPDATE teams SET points = (SELECT MAX(points) FROM old WHERE id > 1)');
+    }
+    public function someRowsInsideWith(): void // does: database.delete: users; database.write: logs
+    {
+        $this->pdo->exec('WITH gone AS (DELETE FROM users WHERE id = 1 RETURNING *) INSERT INTO logs SELECT * FROM gone');
+    }
+    public function someRowsWithSubquery(): void // does: database.delete: users; database.read: old
+    {
+        $this->pdo->exec('DELETE FROM users WHERE id IN (SELECT id FROM old)');
+    }
+    public function quotedSchemas(): void // does: database.read: app.logs, app.teams, app.users, public.users
+    {
+        $this->pdo->query('SELECT * FROM "public"."users"');
+        $this->pdo->query('SELECT * FROM `app`.`users` JOIN [app].[teams] ON 1 = 1 JOIN app."logs" ON 1 = 1');
+    }
+    public function named(): void // does: database.read: users
+    {
+        $this->pdo->query(query: 'SELECT * FROM users');
+    }
     public function someRows(string $filter): void // does: database.delete: users
     {
         $this->pdo->exec('DELETE FROM users'.$filter);

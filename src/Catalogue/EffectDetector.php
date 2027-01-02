@@ -25,21 +25,22 @@ final class EffectDetector
      *
      * @return list<string>
      */
-    public function detect(string $effect, Expr\CallLike $node, ?Type $object, Scope $scope): array
+    public function detect(string $effect, Expr\CallLike $node, Arguments $arguments, ?Type $object, Scope $scope): array
     {
         if ('none' === $effect) {
             return [];
         }
         if (str_contains($effect, '+')) {
             return array_values(array_unique(array_merge(...array_map(
-                fn(string $part): array => $this->detect($part, $node, $object, $scope),
+                fn(string $part): array => $this->detect($part, $node, $arguments, $object, $scope),
                 explode('+', $effect),
             ))));
         }
         if (1 !== preg_match('/^(\w+)\((\d*)\)(?::(.+))?$/', $effect, $match)) {
             return [$effect];
         }
-        $argument = self::argument($node, (int) $match[2]);
+        $position = (int) $match[2];
+        $argument = $arguments->value($position);
         $kind = $match[3] ?? '';
 
         switch ($match[1]) {
@@ -71,7 +72,8 @@ final class EffectDetector
                 return self::file(Text::of($argument, $scope), $kind);
             case 'open':
                 $write = false;
-                foreach (Text::of(self::argument($node, 1), $scope) as $mode) {
+                // fopen() needs the mode, and new SplFileObject() reads without it
+                foreach ($arguments->isMissing(1) ? ['r'] : Text::of($arguments->value(1), $scope) as $mode) {
                     $write = $write || false !== strpbrk($mode, 'waxc+'.Text::UNKNOWN);
                 }
 
@@ -87,35 +89,10 @@ final class EffectDetector
             case 'given': // only with the argument
                 return null !== $argument && !$scope->getType($argument)->isNull()->yes() ? [$kind] : [];
             case 'missing': // only without the argument
-                return null === $argument && !self::isUnpacked($node) ? [$kind] : [];
+                return $arguments->isMissing($position) ? [$kind] : [];
         }
 
         return ['unknown: '.$effect.' is not a valid effect'];
-    }
-
-    private static function argument(Expr\CallLike $node, int $position): ?Expr
-    {
-        foreach ($node->getRawArgs() as $index => $argument) {
-            if (!$argument instanceof Node\Arg || $argument->unpack || null !== $argument->name) {
-                return null;
-            }
-            if ($index === $position) {
-                return $argument->value;
-            }
-        }
-
-        return null;
-    }
-
-    private static function isUnpacked(Expr\CallLike $node): bool
-    {
-        foreach ($node->getRawArgs() as $argument) {
-            if (!$argument instanceof Node\Arg || $argument->unpack || null !== $argument->name) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**
@@ -139,12 +116,13 @@ final class EffectDetector
 
     private static function host(string $url): string
     {
-        return 1 === preg_match('~^https?://(?:[^/@\0]*@)?([^/\0:?#]+)(?=[/:?#]|$)~i', $url, $match) ? strtolower($match[1]) : '*';
+        return 1 === preg_match('~^https?://(?:[^/@\0]*@)?(\[[\da-f:.]+\]|[^/\0:?#\[]+)(?=[/:?#]|$)~i', $url, $match) ? strtolower($match[1]) : '*';
     }
 
     private static function isRelative(string $date): bool
     {
         return '' === trim($date, " \t\n")
+            || 1 === preg_match('/^\s*\d{1,2}(?::\d\d){1,2}\s*(?:[ap]m)?\s*$/i', $date) // "15:30" of today
             || 1 === preg_match('/^\s*(?:now|today|tomorrow|yesterday|midnight|noon|first|last|next|previous|this|[+-]\s*\d+\s*[a-z]|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/i', $date);
     }
 
@@ -162,7 +140,10 @@ final class EffectDetector
     {
         while ($node instanceof Expr\MethodCall || $node instanceof Expr\NullsafeMethodCall || $node instanceof Expr\StaticCall) {
             if ($node->name instanceof Node\Identifier && in_array($node->name->toLowerString(), ['table', 'from'], true)) {
-                return self::known(Text::of(self::argument($node, 0), $scope)[0]);
+                $argument = $node->getRawArgs()[0] ?? null;
+                $isTable = $argument instanceof Node\Arg && !$argument->unpack && in_array($argument->name?->name, [null, 'table'], true);
+
+                return self::known(Text::of($isTable ? $argument->value : null, $scope)[0]);
             }
             if ($node instanceof Expr\StaticCall) {
                 break;

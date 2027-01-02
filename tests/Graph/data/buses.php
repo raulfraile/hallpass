@@ -230,3 +230,8 @@ final class Controller
         $this->events->publish(...$events);
     }
 }
+
+function namedMessage(MessageBusInterface $bus): void // does: message: Hallpass\Examples\Buses\Forgotten
+{
+    $bus->dispatch(stamps: [], message: new Forgotten());
+}

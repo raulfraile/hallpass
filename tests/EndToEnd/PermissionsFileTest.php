@@ -160,6 +160,7 @@ final class PermissionsFileTest extends TestCase
             'GET /admin/list  App\Http\UserController::index' => ['random'],
             'GET /admin/time/{user}  routes/web.php' => ['clock', 'database.read: App\Models\User'],
             'GET /ping  App\Http\PingController' => ['network: api.example.com'],
+            'GET /teams  App\Http\TeamController::index' => [],
             'GET /users  App\Http\UserController::index' => ['random'],
             'GET /users/{id}  App\Http\UserController::show' => ['database.read: App\Models\User', 'random'],
             'GET /version  routes/web.php' => ['environment'],

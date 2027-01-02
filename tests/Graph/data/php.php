@@ -74,3 +74,32 @@ function fixedCalendar(): array
 {
     return [unixtojd(0), easter_date(2020)];
 }
+function namedArguments(string $path): void // does: disk.read; network: api.example.com
+{
+    file_get_contents(filename: 'https://api.example.com/v1');
+    fopen(mode: 'r', filename: $path);
+}
+function namedHarmless(): array
+{
+    return [fopen(mode: 'r+', filename: 'php://memory'), new \DateTimeImmutable(datetime: '2020-01-01'), new \DateTimeImmutable(timezone: new \DateTimeZone('UTC'), datetime: '2020-01-01'), date(timestamp: 0, format: 'Y')];
+}
+function namedClock(): string // does: clock
+{
+    return date(format: 'Y');
+}
+function unpackedArguments(array $arguments): string
+{
+    return date(...$arguments);
+}
+function timeOfToday(): array // does: clock
+{
+    return [new \DateTimeImmutable('15:30')];
+}
+function readsByDefault(string $path): void // does: disk.read
+{
+    new \SplFileObject($path);
+}
+function hostWithNumbers(): void // does: network: [::1]
+{
+    file_get_contents('http://[::1]:8080/api');
+}

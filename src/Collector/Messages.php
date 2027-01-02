@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hallpass\Collector;
 
+use Hallpass\Catalogue\Arguments;
 use Hallpass\Graph\Graph;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
@@ -26,7 +27,7 @@ final class Messages
      *
      * @return Message|null
      */
-    public static function sent(string $effect, Expr\CallLike $node, ?Type $object, Scope $scope): ?array
+    public static function sent(string $effect, Arguments $arguments, ?Type $object, Scope $scope): ?array
     {
         if ('self():message' === $effect) {
             return [null, null !== $object ? $object->getObjectClassNames() : []];
@@ -34,9 +35,9 @@ final class Messages
         if (1 !== preg_match('/^object\((\d+)\):message$/', $effect, $match)) {
             return null;
         }
-        $argument = $node->getRawArgs()[(int) $match[1]] ?? null;
+        $argument = $arguments->get((int) $match[1]);
 
-        return $argument instanceof Node\Arg ? self::message($argument, $scope) : [null, []];
+        return null !== $argument ? self::message($argument, $scope) : [null, []];
     }
 
     /**

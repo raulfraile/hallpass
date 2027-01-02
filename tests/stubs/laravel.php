@@ -132,6 +132,7 @@ namespace Illuminate\Support\Facades {
      * @method static mixed get(string $uri, mixed $action = null)
      * @method static mixed match(array $methods, string $uri, mixed $action = null)
      * @method static mixed resource(string $name, string $controller)
+     * @method static mixed apiResource(string $name, string $controller)
      * @method static \Illuminate\Routing\RouteRegistrar prefix(string $prefix)
      * @method static \Illuminate\Routing\RouteRegistrar controller(string $controller)
      */
