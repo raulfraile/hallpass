@@ -164,6 +164,9 @@ final class Routes
             $isSingleton = str_ends_with($name, 'singleton');
             $base = str_replace('.', '/{id}/', $resource);
             foreach (self::RESOURCE as [$method, $suffix, $verb]) {
+                if (str_starts_with($name, 'api') && in_array($method, ['create', 'edit'], true)) {
+                    continue; // the pages with the forms
+                }
                 $routes[] = [$verb, $base.($isSingleton ? str_replace('/{id}', '', $suffix) : $suffix), [$class, $method]];
             }
         }

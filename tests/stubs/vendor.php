@@ -34,7 +34,7 @@ namespace Symfony\Contracts\HttpClient {
     interface HttpClientInterface { public function request(string $method, string $url, array $options = []); }
 }
 namespace Symfony\Component\Messenger {
-    interface MessageBusInterface { public function dispatch(object $message); }
+    interface MessageBusInterface { public function dispatch(object $message, array $stamps = []); }
     final class Envelope
     {
         public function __construct(object $message, array $stamps = []) {}

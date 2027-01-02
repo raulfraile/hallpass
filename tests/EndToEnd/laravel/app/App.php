@@ -38,6 +38,14 @@ namespace App\Http {
         }
     }
 
+    class TeamController
+    {
+        public function index(): void {}
+
+        /** Not a route: apiResource() does not have the pages with the forms */
+        public function create(): void {}
+    }
+
     class PingController
     {
         public function __invoke(): void

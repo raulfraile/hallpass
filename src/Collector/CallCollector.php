@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Hallpass\Collector;
 
 use Hallpass\Annotation\Annotations;
+use Hallpass\Catalogue\Arguments;
 use Hallpass\Catalogue\Catalogue;
 use Hallpass\Catalogue\EffectDetector;
 use Hallpass\Effects;
@@ -24,6 +25,7 @@ use PHPStan\Node\StaticMethodCallableNode;
 use PHPStan\Reflection\ClassReflection;
 use PHPStan\Reflection\FunctionReflection;
 use PHPStan\Reflection\MethodReflection;
+use PHPStan\Reflection\ParametersAcceptor;
 use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
@@ -298,7 +300,7 @@ final class CallCollector implements Collector
         $label = $function->getName().'()';
         $effect = $this->catalogue->function($function);
         if (null !== $effect) {
-            return $this->effects($effect, $node, null, $scope, $label);
+            return $this->effects($effect, $node, $function->getVariants(), null, $scope, $label);
         }
         if ($function->isBuiltin()) {
             return [['effect', 'unknown: '.$label, $label]];
@@ -306,7 +308,7 @@ final class CallCollector implements Collector
 
         $annotations = new Annotations($function->getDocComment(), $this->effects);
         if ($annotations->dispatches) {
-            return $this->effects('object(0):message', $node, null, $scope, $label);
+            return $this->effects('object(0):message', $node, $function->getVariants(), null, $scope, $label);
         }
 
         return [['call', strtolower($function->getName()), '', '', false, $label, $annotations->does, false, Messages::arguments($node, $function->getVariants()[0]->getParameters(), $scope)]];
@@ -348,7 +350,8 @@ final class CallCollector implements Collector
 
             $effect = $this->catalogue->method($class, $method);
             if (null !== $effect) {
-                $rows = [...$rows, ...$this->effects($effect, $node, $type, $scope, $label)];
+                $variants = $class->hasMethod($method) ? $class->getMethod($method, $scope)->getVariants() : [];
+                $rows = [...$rows, ...$this->effects($effect, $node, $variants, $type, $scope, $label)];
                 $missing = false;
                 $model = $class->hasNativeMethod($method) ? null : $this->models->model($type);
                 $queryScope = null !== $model ? Models::scope($model, $method) : null;
@@ -367,7 +370,7 @@ final class CallCollector implements Collector
             $declaring = $reflection->getDeclaringClass();
             $annotations = new Annotations($reflection->getDocComment(), $this->effects);
             if ($annotations->dispatches) {
-                $rows = [...$rows, ...$this->effects('object(0):message', $node, $type, $scope, $label)];
+                $rows = [...$rows, ...$this->effects('object(0):message', $node, $reflection->getVariants(), $type, $scope, $label)];
                 continue;
             }
             $rows[] = [
@@ -434,17 +437,19 @@ final class CallCollector implements Collector
     }
 
     /**
-     * @param string $effect from the catalogue
+     * @param string                    $effect   from the catalogue
+     * @param array<ParametersAcceptor> $variants of the function that is called
      *
      * @return list<array{'effect', string, string}|array{'dispatch', string, Message}>
      */
-    private function effects(string $effect, Expr\CallLike $node, ?Type $object, Scope $scope, string $label): array
+    private function effects(string $effect, Expr\CallLike $node, array $variants, ?Type $object, Scope $scope, string $label): array
     {
-        $message = Messages::sent($effect, $node, $object, $scope);
+        $arguments = new Arguments($node, $variants);
+        $message = Messages::sent($effect, $arguments, $object, $scope);
         if (null !== $message) {
             return [['dispatch', $label, $message]];
         }
 
-        return array_map(static fn(string $effect): array => ['effect', $effect, $label], $this->detector->detect($effect, $node, $object, $scope));
+        return array_map(static fn(string $effect): array => ['effect', $effect, $label], $this->detector->detect($effect, $node, $arguments, $object, $scope));
     }
 }

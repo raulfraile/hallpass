@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.1 - unreleased
+
+Some effects are more precise now: update `hallpass.json` if it reports changes.
+
+- Fixed: the details of the arguments with a name were lost, such as in `file_get_contents(filename: 'https://...')`, that
+  was `disk.read` and not `network`
+- Fixed: `(all rows)` was missing in a `DELETE` or `UPDATE` after a `WITH`, or with the conditions only in a subquery
+- Fixed: the table of `"public"."users"` was `public`, and now it is `public.users`
+- Fixed: a time without a date, such as `new DateTime('15:30')`, is of today: it uses the clock
+- Fixed: `new SplFileObject($path)` only reads
+- Fixed: the host of an address with IPv6
+- Laravel: `apiResource()` does not have the routes `create` and `edit`
+
 ## 0.3.0 - 2027-01-01
 
 - Message buses: whoever sends a message also does what its handlers do. The buses of the project are found by
